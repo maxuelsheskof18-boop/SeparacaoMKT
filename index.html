@@ -100,6 +100,7 @@
       <button data-tab="pedidos-erp" class="tab-btn modulo-erp hidden shrink-0 min-h-[38px] px-3 rounded-xl text-[11px] font-black bg-brand-card text-slate-300 border border-brand-border">📋 Pedidos</button>
       <button data-tab="produtividade" class="tab-btn shrink-0 min-h-[38px] px-3 rounded-xl text-[11px] font-black bg-brand-card text-slate-300 border border-brand-border">📊 Produtividade</button>
       <button data-tab="separados" class="tab-btn shrink-0 min-h-[38px] px-3 rounded-xl text-[11px] font-black bg-brand-card text-slate-300 border border-brand-border">✅ Separados</button>
+      <button data-tab="checkout" class="tab-btn modulo-mkt shrink-0 min-h-[38px] px-3 rounded-xl text-[11px] font-black bg-brand-card text-slate-300 border border-brand-border">🧾 Checkout</button>
       <button data-tab="sobras" class="tab-btn shrink-0 min-h-[38px] px-3 rounded-xl text-[11px] font-black bg-brand-card text-slate-300 border border-brand-border"><span id="tab-sobras-label">📦 Sobras</span></button>
       <button data-tab="pausar" class="tab-btn modulo-mkt shrink-0 min-h-[38px] px-3 rounded-xl text-[11px] font-black bg-brand-card text-slate-300 border border-brand-border">🔒 Anúncios</button>
     </nav>
@@ -313,6 +314,29 @@
     <div id="lista-separados" class="space-y-2"></div>
   </section>
 
+  <!-- ============ VIEW: CHECKOUT (conferência da lista) ============ -->
+  <section id="view-checkout" class="view-panel hidden space-y-3">
+    <div class="bg-brand-card border border-brand-border rounded-xl p-3 space-y-2">
+      <div class="font-black text-sm">🧾 Checkout da separação</div>
+      <div class="text-[11px] text-slate-400 leading-snug">Terminou de separar? Confira aqui se nada ficou pra trás: o que <b class="text-red-300">não foi separado</b> aparece em vermelho no topo, e os separados você marca como conferidos.</div>
+      <div class="flex gap-2">
+        <input id="ck-dia" type="date" class="flex-1 bg-black/40 border border-brand-border rounded-xl px-3 py-2.5 text-xs font-bold outline-none focus:border-brand-blue">
+        <button id="ck-hoje" class="shrink-0 min-h-[42px] px-3 rounded-xl bg-brand-card2 border border-brand-border font-bold text-xs">Hoje</button>
+      </div>
+      <div id="ck-lotes" class="grid grid-cols-4 gap-1.5"></div>
+      <div id="ck-escopo" class="text-[10px] text-slate-500 text-center"></div>
+    </div>
+    <div id="ck-resumo"></div>
+    <div id="ck-pendentes" class="space-y-2"></div>
+    <div id="ck-separados"></div>
+    <div id="ck-fora"></div>
+    <div id="ck-acao"></div>
+    <div>
+      <div class="font-black text-sm mb-1.5">Checkouts do dia</div>
+      <div id="ck-historico" class="space-y-1.5"></div>
+    </div>
+  </section>
+
   <!-- ============ VIEW: SOBRAS / PENDÊNCIA ============ -->
   <section id="view-sobras" class="view-panel hidden space-y-3">
     <div class="bg-brand-card border border-brand-border rounded-xl p-3">
@@ -483,7 +507,7 @@
       <div class="text-[10px] text-slate-500 font-bold uppercase text-center -mb-1">Não encontrado — por quê?</div>
       <div class="grid grid-cols-2 gap-2">
         <button id="btn-nao-encontrado-falta" class="btn-nao-encontrado min-h-[48px] rounded-xl bg-brand-yellow text-black font-black text-xs" data-motivo="Falta o produto (sem estoque)">📭 Falta o produto</button>
-        <button id="btn-nao-encontrado-local" class="btn-nao-encontrado min-h-[48px] rounded-xl bg-brand-yellow text-black font-black text-xs" data-motivo="Está em outro local — precisa buscar lá">📍 Está em outro local</button>
+        <button id="btn-outro-local" class="min-h-[48px] rounded-xl bg-sky-400 text-black font-black text-xs">📍 Está em outro local</button>
       </div>
       <button id="btn-cancelar-confirmar" class="min-h-[42px] rounded-xl bg-transparent border border-brand-border font-bold text-xs text-slate-400">Cancelar</button>
     </div>
@@ -503,17 +527,17 @@
 <div id="modal-onde-esta" class="hidden fixed inset-0 z-[92] bg-black/85 flex items-end sm:items-center justify-center p-2">
   <div class="modal-card w-full max-w-md bg-brand-card border border-brand-border rounded-2xl p-4 space-y-3 max-h-[92vh] overflow-y-auto">
     <div>
-      <div class="text-[10px] text-slate-500 font-bold uppercase">Onde está o produto?</div>
+      <div id="onde-titulo" class="text-[10px] text-slate-500 font-bold uppercase">Onde está o produto?</div>
       <div id="onde-sku" class="text-lg font-black">--</div>
       <div id="onde-descricao" class="text-xs text-slate-400 mt-0.5">--</div>
-      <div class="text-[10px] text-slate-500 mt-1">O item passa a aparecer pro separador do galpão escolhido, já com o local indicado.</div>
+      <div id="onde-dica" class="text-[10px] text-slate-500 mt-1">O item passa a aparecer pro separador do galpão escolhido, já com o local indicado.</div>
     </div>
     <div>
       <div class="text-[10px] text-slate-500 font-bold uppercase mb-1">Galpão</div>
       <select id="onde-galpao" class="w-full bg-black/40 border border-brand-border rounded-xl px-3 py-3 font-bold outline-none"></select>
     </div>
     <div>
-      <div class="text-[10px] text-slate-500 font-bold uppercase mb-1">Local (corredor / prateleira)</div>
+      <div id="onde-local-label" class="text-[10px] text-slate-500 font-bold uppercase mb-1">Local (corredor / prateleira)</div>
       <input id="onde-local" placeholder="Ex: A1-03" class="w-full bg-black/40 border border-brand-border rounded-xl px-3 py-3 font-bold outline-none">
     </div>
     <div>
@@ -594,6 +618,7 @@ const PATHS = {
 // Localização física é um fato do galpão, não do canal de venda — os dois
 // módulos compartilham a MESMA memória de "onde esse SKU foi visto".
 const PATH_LOCAL = `${ROOT_MKT}/localizacoes`;
+const PATH_CHECKOUTS = `${ROOT_MKT}/checkouts`; // conferências finalizadas (só MKT)
 
 function pathFila(){ return PATHS[state.modulo].fila; }
 function pathPedidos(){ return PATHS[state.modulo].pedidos; }
@@ -628,8 +653,10 @@ function equipeDe(obj){
 // a solução é comparar a versão atual com a última vista NESSE aparelho
 // (localStorage) — se mudou, mostra um modal com o que foi adicionado.
 // Pra lançar uma novidade: só bumpar APP_VERSAO e acrescentar um item aqui.
-const APP_VERSAO = '2026-11-12.1';
+const APP_VERSAO = '2026-11-18.1';
 const NOVIDADES_ATUAIS = [
+  'NOVO "🧾 Checkout" (aba do MKT): ao terminar de separar um lote (manhã, meio-dia ou tarde), confira aqui se nada ficou pra trás — o que NÃO foi separado aparece em vermelho no topo (dá pra abrir e separar na hora) e os separados você marca como conferidos. Ao finalizar fica registrado quem conferiu e o que sobrou.',
+  'Botão "📍 Está em outro local" agora pede ONDE o produto está (galpão + local) e confirma: o item NÃO vai pra Revisão, continua pendente e aparece pro separador do galpão certo, já com o local indicado e a etiqueta "↪ veio de ...".',
   'MKT agora tem DUAS EQUIPES: 🔵 Bahia (SPX · Flex · Shopee) e 🟣 Mathias (ML coleta · ML agência · TikTok). Tem um seletor no topo (Todas / Bahia / Mathias). Ao importar um PDF você escolhe a equipe responsável, e cada equipe vê só a fila dela. No primeiro acesso você também escolhe a sua equipe. Pra ver tudo, é só marcar "Todas". (O ERP continua igual.)',
   'Corrigido: se você informar MENOS do que falta (ex: faltam 8 e achou 4), só essas 4 vão pra "Separados" e as outras 4 continuam pendentes na fila. O card mostra "já separou 4 — faltam 4". Quando fechar o restante, o item vai pra Separados por completo.',
   'Agora o acesso é com nome e SENHA. No primeiro acesso você cria a sua (digite seu nome, uma senha e confirme). Da próxima vez é só nome + senha. Quem esquecer a senha fala com o administrador.',
@@ -990,6 +1017,18 @@ function initFirebase(){
 
   db.ref(PATH_LOCAL).on('value', snap => {
     state.localizacoes = snap.val() || {};
+  });
+
+  // Checkout (MKT): precisa saber a HORA em que cada lista foi importada pra
+  // separar nos 3 períodos do dia. O listener normal só guarda as últimas 15
+  // importações (a lista da aba Importar) — aqui carrega mais, só pra isso.
+  db.ref(PATHS.mkt.pedidos).limitToLast(80).on('value', snap => {
+    state.importacoesCk = snap.val() || {};
+    if(!$('view-checkout').classList.contains('hidden')) renderCheckout();
+  });
+  db.ref(PATH_CHECKOUTS).limitToLast(60).on('value', snap => {
+    state.checkouts = snap.val() || {};
+    if(!$('view-checkout').classList.contains('hidden')) renderCheckout();
   });
 }
 
@@ -1357,7 +1396,8 @@ function switchTab(tab){
     b.classList.toggle('border', !active);
     b.classList.toggle('border-brand-border', !active);
   });
-  $('fab-bipar').classList.toggle('hidden', tab === 'importar' || tab === 'pedidos-erp' || tab === 'pausar' || tab === 'produtividade' || tab === 'sobras' || tab === 'separados');
+  $('fab-bipar').classList.toggle('hidden', tab === 'importar' || tab === 'pedidos-erp' || tab === 'pausar' || tab === 'produtividade' || tab === 'sobras' || tab === 'separados' || tab === 'checkout');
+  if(tab === 'checkout') abrirCheckout();
   if(tab === 'produtividade') renderProdutividade();
   if(tab === 'separados') renderSeparados();
   if(tab === 'sobras') renderSobras();
@@ -1425,6 +1465,7 @@ function renderAll(){
   if(!$('view-produtividade').classList.contains('hidden')) renderProdutividade();
   if(!$('view-separados').classList.contains('hidden')) renderSeparados();
   if(!$('view-sobras').classList.contains('hidden')) renderSobras();
+  if(!$('view-checkout').classList.contains('hidden')) renderCheckout();
   // A lista de importações/pedidos só era desenhada de dentro do listener
   // do Firebase — ficava "presa" no que quer que fosse o módulo ativo
   // naquele exato momento. Trocar de módulo (ou qualquer mudança na fila,
@@ -1538,6 +1579,9 @@ function itemCardHtml(item){
   const ondeEsta = item.localInformadoPor
     ? `<span class="tag-pill bg-emerald-500/15 text-emerald-300 border border-emerald-500/40" title="Informado por ${esc(item.localInformadoPor)}">✅ ${esc(item.galpao || 'Sem galpão')}${item.localFisicoSugerido ? ' · ' + esc(item.localFisicoSugerido) : ''}</span>`
     : `<span class="tag-pill bg-sky-500/15 text-sky-300 border border-sky-500/30">📍 ${esc(item.galpao || 'Sem galpão')}${item.localFisicoSugerido ? ' · ' + esc(item.localFisicoSugerido) : ''}</span>`;
+  const tagTransferido = (item.transferidoDe && item.transferidoDe.galpao)
+    ? `<span class="tag-pill bg-amber-500/15 text-amber-300 border border-amber-500/40" title="Passado por ${esc(item.transferidoDe.por||'--')}">↪ veio de ${esc(item.transferidoDe.galpao)}</span>`
+    : '';
   const btnInformarLocal = `<button class="btn-informar-local-item shrink-0 w-10 min-h-[42px] rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-black text-xs" title="Supervisor: informar onde o produto está">📌</button>`;
   const foto = item.foto ? `<img src="${esc(item.foto)}" class="w-11 h-11 rounded-lg object-cover bg-black/30 border border-brand-border shrink-0" alt="">` : '';
   const nPedidos = Array.isArray(item.pedidosAgrupados) ? item.pedidosAgrupados.length : 1;
@@ -1592,6 +1636,7 @@ function itemCardHtml(item){
           ${tagEquipe(item)}
           ${tagPassouRevisao(item)}
           ${ondeEsta}
+          ${tagTransferido}
           ${prioridadeTag}
           ${grupo}
           ${lock}
@@ -1648,7 +1693,15 @@ function renderFila(){
   });
   const box = $('lista-fila');
   if(!arr.length){
-    box.innerHTML = `<div class="text-center text-slate-500 text-xs border border-dashed border-brand-border rounded-xl p-6">Nenhum item pendente. Importe um PDF de separação.</div>`;
+    box.innerHTML = state.modulo === 'mkt'
+      ? `<div class="text-center border border-dashed border-emerald-500/40 bg-emerald-500/5 rounded-xl p-5 space-y-2">
+          <div class="text-2xl">✅</div>
+          <div class="font-black text-sm text-emerald-300">Fila zerada!</div>
+          <div class="text-[11px] text-slate-400">Antes de encerrar, faça o checkout: confira se não ficou nenhum item pra trás.</div>
+          <button id="btn-ir-checkout" class="w-full min-h-[46px] rounded-xl bg-brand-green text-black font-black text-sm">🧾 Fazer o checkout</button>
+        </div>`
+      : `<div class="text-center text-slate-500 text-xs border border-dashed border-brand-border rounded-xl p-6">Nenhum item pendente. Importe um PDF de separação.</div>`;
+    const bIr = $('btn-ir-checkout'); if(bIr) bIr.addEventListener('click', () => switchTab('checkout'));
   } else {
     box.innerHTML = arr.map(i => itemCardHtml(i)).join('');
   }
@@ -1717,22 +1770,43 @@ function bindOpenButtons(box){
  * passa a aparecer pro separador daquele ponto — e deixa o local indicado.
  * =======================================================================*/
 
-function abrirInformarLocal(itemId){
+// modo 'supervisor' (padrão): pede PIN, só informa o local.
+// modo 'transferir': o próprio separador, que abriu o item e viu que o
+// produto NÃO está no ponto dele — informa onde está, confirma e o item
+// continua a separar, mas agora no galpão certo (sem ir pra Revisão).
+function abrirInformarLocal(itemId, modo){
   const item = state.fila[itemId];
   if(!item) return;
-  if(!pedirPinAdmin()) return;
+  modo = modo === 'transferir' ? 'transferir' : 'supervisor';
+  if(modo === 'supervisor' && !pedirPinAdmin()) return;
   state.localItemId = itemId;
+  state.localModo = modo;
   $('onde-sku').textContent = item.sku;
   $('onde-descricao').textContent = item.descricao || '';
-  $('onde-galpao').value = item.galpao || GALPOES[0];
-  $('onde-local').value = item.localFisicoSugerido || '';
-  $('onde-obs').value = item.localInformadoObs || '';
+  if(modo === 'transferir'){
+    $('onde-titulo').textContent = 'Em que lugar está esse produto?';
+    $('onde-dica').textContent = 'Informe onde ele está. O item continua pendente (não vai pra Revisão) e passa pro separador desse galpão, que já vê o local que você indicar.';
+    $('onde-local-label').textContent = 'Local (corredor / prateleira) — se souber';
+    $('btn-onde-salvar').textContent = '✔ Confirmar — fica pra separar lá';
+    $('onde-galpao').value = GALPOES.find(g => g !== item.galpao) || item.galpao || GALPOES[0];
+    $('onde-local').value = '';
+    $('onde-obs').value = '';
+  } else {
+    $('onde-titulo').textContent = 'Onde está o produto?';
+    $('onde-dica').textContent = 'O item passa a aparecer pro separador do galpão escolhido, já com o local indicado.';
+    $('onde-local-label').textContent = 'Local (corredor / prateleira)';
+    $('btn-onde-salvar').textContent = '✔ Informar local';
+    $('onde-galpao').value = item.galpao || GALPOES[0];
+    $('onde-local').value = item.localFisicoSugerido || '';
+    $('onde-obs').value = item.localInformadoObs || '';
+  }
   $('modal-onde-esta').classList.remove('hidden');
 }
 
 $('btn-onde-cancelar').addEventListener('click', () => {
   $('modal-onde-esta').classList.add('hidden');
   state.localItemId = null;
+  state.localModo = null;
 });
 
 $('btn-onde-salvar').addEventListener('click', async () => {
@@ -1741,7 +1815,12 @@ $('btn-onde-salvar').addEventListener('click', async () => {
   const galpao = $('onde-galpao').value;
   const local = $('onde-local').value.trim();
   const obs = $('onde-obs').value.trim();
-  if(!local){ toast('Informe o local do produto', 'warn'); return; }
+  const modo = state.localModo === 'transferir' ? 'transferir' : 'supervisor';
+  const itemAntes = state.fila[id];
+  if(modo === 'supervisor' && !local){ toast('Informe o local do produto', 'warn'); return; }
+  if(modo === 'transferir' && itemAntes && galpao === itemAntes.galpao && !local){
+    toast('Esse já é o galpão do item — informe o local, ou escolha o galpão onde ele está.', 'warn'); return;
+  }
   const quem = state.operador ? state.operador.nome : 'supervisor';
   const btn = $('btn-onde-salvar');
   setBotaoCarregando(btn, true, 'Salvando...');
@@ -1750,16 +1829,38 @@ $('btn-onde-salvar').addEventListener('click', async () => {
     const result = await db.ref(`${pathFila()}/${id}`).transaction(cur => {
       if(!cur) return cur;
       if(cur.status !== 'pendente' && cur.status !== 'revisao') return; // já foi separado/encerrado
+      const agora = nowTs();
+      const galpaoAntes = cur.galpao || '';
       cur.galpao = galpao;
-      cur.localFisicoSugerido = local;
+      if(modo === 'supervisor') cur.localFisicoSugerido = local;
+      // Transferência: o local antigo era do galpão antigo — se mudou de
+      // galpão e não informou o novo local, limpa em vez de apontar pro lugar errado.
+      else cur.localFisicoSugerido = local || (galpao !== galpaoAntes ? '' : (cur.localFisicoSugerido || ''));
       cur.localInformadoPor = quem;
-      cur.localInformadoEm = nowTs();
+      cur.localInformadoEm = agora;
       cur.localInformadoObs = obs || null;
-      cur.atualizadoEm = nowTs();
+      cur.atualizadoEm = agora;
+      if(modo === 'transferir'){
+        if(galpao !== galpaoAntes) cur.transferidoDe = { galpao: galpaoAntes, por: quem, em: agora };
+        const hist = Array.isArray(cur.historicoLocais) ? cur.historicoLocais.slice() : [];
+        hist.push({ de: galpaoAntes, para: galpao, local: local || '', por: quem, em: agora });
+        cur.historicoLocais = hist;
+        cur.status = 'pendente';          // achou onde está: não precisa ir pra Revisão
+        cur.emSeparacaoPor = null;        // libera a trava do separador que abriu
+        cur.emSeparacaoDesde = null;
+        cur.buscaIniciadaEm = null;       // quem separar lá começa a busca do zero
+        cur.buscaIniciadaPor = null;
+      }
       return cur;
     });
     if(!result.committed){
       toast('Esse item já foi separado — nada a informar.', 'warn');
+    } else if(modo === 'transferir'){
+      toast(`📍 ${item ? item.sku : 'Item'} → ${galpao}${local ? ' · ' + local : ''}: continua pendente pra quem separa lá`, 'ok');
+      vibrate(70);
+      // Fecha a tela de confirmação — esse item já não é mais do ponto de quem estava com ele.
+      $('modal-confirmar').classList.add('hidden');
+      state.itemAtual = null;
     } else {
       // Memória de localização: a próxima importação desse SKU já sugere esse local.
       if(item){
@@ -1781,6 +1882,7 @@ $('btn-onde-salvar').addEventListener('click', async () => {
     setBotaoCarregando(btn, false);
     $('modal-onde-esta').classList.add('hidden');
     state.localItemId = null;
+    state.localModo = null;
   }
 });
 
@@ -1800,7 +1902,10 @@ function preencherInfoLocalConfirmacao(item){
 }
 
 $('btn-conf-informar-local').addEventListener('click', () => {
-  if(state.itemAtual) abrirInformarLocal(state.itemAtual.id);
+  if(state.itemAtual) abrirInformarLocal(state.itemAtual.id, 'supervisor');
+});
+$('btn-outro-local').addEventListener('click', () => {
+  if(state.itemAtual) abrirInformarLocal(state.itemAtual.id, 'transferir');
 });
 
 /* =========================================================================
@@ -2765,6 +2870,274 @@ $('btn-separados-todos').addEventListener('click', () => { $('separados-data').v
 $('pedidos-erp-data').addEventListener('change', renderImportacoes);
 $('btn-pedidos-erp-hoje').addEventListener('click', () => { $('pedidos-erp-data').value = hojeISO(); renderImportacoes(); });
 $('btn-pedidos-erp-todos').addEventListener('click', () => { $('pedidos-erp-data').value = ''; renderImportacoes(); });
+
+/* =========================================================================
+ * CHECKOUT (MKT) — conferência no fim de cada lote de separação.
+ * As listas chegam em 3 momentos do dia (começo, meio, depois das 13h). Quem
+ * separa fecha o lote aqui: o que NÃO foi separado aparece em destaque pra não
+ * ser esquecido, e os separados são marcados como conferidos. Ao finalizar,
+ * fica registrado quem conferiu, quando e o que ficou pendente.
+ * =======================================================================*/
+
+// Horários de corte dos lotes (minutos desde 00:00). Pelos horários reais das
+// importações: ~07-10h manhã, ~11-12h meio do dia, ~14-16h tarde.
+const LOTES = [
+  { id: 'manha', nome: 'Manhã',    icone: '🌅', ate: 10 * 60 + 30, faixa: 'até 10:30' },
+  { id: 'meio',  nome: 'Meio-dia', icone: '☀️', ate: 13 * 60,      faixa: '10:30 às 13:00' },
+  { id: 'tarde', nome: 'Tarde',    icone: '🌇', ate: Infinity,      faixa: 'depois das 13:00' }
+];
+function loteDoTs(ts){
+  const d = new Date(ts);
+  const m = d.getHours() * 60 + d.getMinutes();
+  return (LOTES.find(l => m < l.ate) || LOTES[LOTES.length - 1]).id;
+}
+function importacoesMkt(){
+  return Object.assign({}, state.importacoesCk || {}, state.dados.mkt.importacoes || {});
+}
+// Lote "do momento": o mais recente que já teve lista importada hoje; sem
+// nenhuma, o lote do horário atual.
+function loteSugerido(dia){
+  const ids = Object.values(importacoesMkt())
+    .filter(v => v && v.criadoEm && v.status !== 'removido' && dataLocalISO(v.criadoEm) === dia)
+    .map(v => LOTES.findIndex(l => l.id === loteDoTs(v.criadoEm)));
+  if(ids.length) return LOTES[Math.max(...ids)].id;
+  return loteDoTs(nowTs());
+}
+function ckChave(){
+  return `picking_ck_${state.ckDia}_${state.ckLote}_${state.equipeFiltro}_${state.galpaoFiltro}`;
+}
+function ckCarregarConferidos(){
+  try { state.ckConferidos = new Set(JSON.parse(safeGet('local', ckChave()) || '[]')); }
+  catch(_){ state.ckConferidos = new Set(); }
+}
+function ckSalvarConferidos(){ safeSet('local', ckChave(), JSON.stringify([...state.ckConferidos])); }
+
+function abrirCheckout(){
+  if(!state.ckDia){ state.ckDia = hojeISO(); state.ckManual = false; }
+  if(!state.ckManual){ state.ckDia = hojeISO(); state.ckLote = loteSugerido(state.ckDia); }
+  ckCarregarConferidos();
+  renderCheckout();
+}
+
+// Itens que pertencem ao lote (dia + período) E ao filtro de equipe/galpão
+// de quem está vendo. Um item entra no lote se QUALQUER pedido dele veio de
+// uma importação feita nesse período (item unificado de vários pedidos pode
+// estar em mais de um lote).
+function dadosCheckout(){
+  const dia = state.ckDia, lote = state.ckLote;
+  const impIds = new Set();
+  Object.entries(importacoesMkt()).forEach(([id, v]) => {
+    if(!v || v.status === 'removido' || !v.criadoEm) return;
+    if(dataLocalISO(v.criadoEm) !== dia) return;
+    if(lote !== 'todos' && loteDoTs(v.criadoEm) !== lote) return;
+    impIds.add(id);
+  });
+  const todos = itemsArray();
+  const doLote = i => impIds.has(i.importId)
+    || (Array.isArray(i.pedidosAgrupados) && i.pedidosAgrupados.some(p => impIds.has(p.importId)))
+    || (Array.isArray(i.separacoesParciais) && i.separacoesParciais.some(p => impIds.has(p.importId)));
+  const noLote = todos.filter(doLote);
+  const itens = noLote.filter(passaFiltros);
+  // Itens que EU passei pra outro galpão ("está em outro local") — não são
+  // mais do meu ponto, mas não podem parecer esquecidos.
+  const fora = noLote.filter(i => passaEquipe(i) && !passaGalpao(i) && i.transferidoDe && state.galpaoFiltro !== 'todos' && i.transferidoDe.galpao === state.galpaoFiltro);
+  const ord = (a, b) => String(a.sku).localeCompare(String(b.sku));
+  return {
+    impCount: impIds.size,
+    pend: itens.filter(i => i.status === 'pendente').sort(ord),
+    rev: itens.filter(i => i.status === 'revisao').sort(ord),
+    falta: itens.filter(i => i.status === 'falta_definitiva').sort(ord),
+    sep: itens.filter(i => i.status === 'separado').sort(ord),
+    fora: fora.sort(ord)
+  };
+}
+
+function ckItemFaltaHtml(i, tipo){
+  const separou = Number(i.qtdSeparada) > 0 ? ` · já separou ${fmtQty(i.qtdSeparada)}` : '';
+  const cor = tipo === 'rev' ? 'border-red-500/70 bg-red-500/10' : 'border-red-500/50 bg-red-500/5';
+  const selo = tipo === 'rev' ? '<span class="tag-pill bg-red-500/20 text-red-300 border border-red-500/50">🚨 Em revisão</span>'
+                              : '<span class="tag-pill bg-red-500/20 text-red-300 border border-red-500/50">⚠ Não separado</span>';
+  return `
+  <div class="border ${cor} rounded-xl p-2.5 space-y-1.5" data-ck-item="${i.id}">
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <span class="font-black text-sm break-all">${esc(i.sku)}</span>${selo}${tagEquipe(i)}
+    </div>
+    <div class="text-[11px] text-slate-300 leading-snug break-words">${esc(i.descricao||'')}</div>
+    <div class="text-[10px] text-slate-400">${esc(i.identificacao||'--')} · 📍 ${esc(i.galpao||'--')}${i.localFisicoSugerido ? ' · ' + esc(i.localFisicoSugerido) : ''} · <b class="text-red-300">faltam ${fmtQty(i.qtdPedida)}</b>${separou}</div>
+    ${tipo === 'rev' && i.revisaoMotivo ? `<div class="text-[10px] text-red-300 font-bold">⚠ ${esc(i.revisaoMotivo)} (${esc(i.revisaoOperador1||'--')})</div>` : ''}
+    <button class="btn-ck-abrir w-full min-h-[40px] rounded-xl bg-brand-blue text-black font-black text-xs">Abrir e separar agora</button>
+  </div>`;
+}
+
+function renderCheckout(){
+  if(state.modulo !== 'mkt'){ return; }
+  if(!state.ckDia) state.ckDia = hojeISO();
+  if(!state.ckLote) state.ckLote = loteSugerido(state.ckDia);
+  const d = dadosCheckout();
+  const conferidos = d.sep.filter(i => state.ckConferidos.has(i.id));
+  const faltando = d.pend.length + d.rev.length;
+  $('ck-dia').value = state.ckDia;
+
+  // chips dos lotes
+  $('ck-lotes').innerHTML = [...LOTES, { id: 'todos', nome: 'Dia todo', icone: '📅', faixa: '' }].map(l => {
+    const ativo = state.ckLote === l.id;
+    return `<button class="btn-ck-lote min-h-[44px] rounded-xl border text-[11px] font-black leading-tight ${ativo ? 'bg-brand-orange text-black border-brand-orange' : 'bg-brand-card text-slate-300 border-brand-border'}" data-lote="${l.id}" title="${esc(l.faixa)}">${l.icone}<br>${l.nome}</button>`;
+  }).join('');
+  const lote = LOTES.find(l => l.id === state.ckLote);
+  const filtros = [];
+  if(state.equipeFiltro !== 'todas') filtros.push(`${EQUIPES[state.equipeFiltro].icone} ${EQUIPES[state.equipeFiltro].nome}`);
+  if(state.galpaoFiltro !== 'todos') filtros.push(`📍 ${state.galpaoFiltro}`);
+  $('ck-escopo').textContent = (lote ? `Listas importadas ${lote.faixa}` : 'Todas as listas do dia') + ' · ' + (filtros.length ? 'só ' + filtros.join(' · ') : 'todas as equipes e galpões') + ` · ${d.impCount} lista(s)`;
+
+  const total = d.pend.length + d.rev.length + d.falta.length + d.sep.length;
+  if(!total){
+    $('ck-resumo').innerHTML = `<div class="text-center text-slate-500 text-xs border border-dashed border-brand-border rounded-xl p-6">Nenhum item nesse período${filtros.length ? ' pro seu filtro' : ''}. Troque o período, a data ou o filtro de equipe/galpão.</div>`;
+    $('ck-pendentes').innerHTML = ''; $('ck-separados').innerHTML = ''; $('ck-fora').innerHTML = ''; $('ck-acao').innerHTML = '';
+    renderCheckoutHistorico();
+    return;
+  }
+
+  // resumo + faixa de status
+  const naoConf = d.sep.length - conferidos.length;
+  let faixa;
+  if(faltando) faixa = `<div class="rounded-xl p-3 bg-red-500/15 border border-red-500/50 text-red-200 text-xs font-black text-center">⚠ ${faltando} item(ns) NÃO separado(s) — veja abaixo antes de finalizar</div>`;
+  else if(naoConf > 0) faixa = `<div class="rounded-xl p-3 bg-yellow-500/10 border border-yellow-500/40 text-yellow-200 text-xs font-black text-center">Tudo separado ✔ — falta conferir ${naoConf} item(ns) abaixo</div>`;
+  else faixa = `<div class="rounded-xl p-3 bg-emerald-500/15 border border-emerald-500/50 text-emerald-200 text-xs font-black text-center">✅ Tudo separado e conferido — pode finalizar</div>`;
+  $('ck-resumo').innerHTML = `
+    <div class="grid grid-cols-4 gap-1.5 mb-2">
+      <div class="bg-brand-card border border-brand-border rounded-xl p-2 text-center"><div class="text-[9px] text-slate-500 font-bold uppercase">Separados</div><div class="text-lg font-black text-brand-green">${d.sep.length}</div></div>
+      <div class="bg-brand-card border border-brand-border rounded-xl p-2 text-center"><div class="text-[9px] text-slate-500 font-bold uppercase">Conferidos</div><div class="text-lg font-black">${conferidos.length}<span class="text-[10px] text-slate-500">/${d.sep.length}</span></div></div>
+      <div class="bg-brand-card border ${faltando ? 'border-red-500/60' : 'border-brand-border'} rounded-xl p-2 text-center"><div class="text-[9px] text-slate-500 font-bold uppercase">Faltou</div><div class="text-lg font-black ${faltando ? 'text-red-400' : ''}">${faltando}</div></div>
+      <div class="bg-brand-card border border-brand-border rounded-xl p-2 text-center"><div class="text-[9px] text-slate-500 font-bold uppercase">Sem estoque</div><div class="text-lg font-black">${d.falta.length}</div></div>
+    </div>${faixa}`;
+
+  $('ck-pendentes').innerHTML = faltando
+    ? `<div class="font-black text-sm text-red-300">⚠ Faltou separar (${faltando})</div>` + d.rev.map(i => ckItemFaltaHtml(i, 'rev')).join('') + d.pend.map(i => ckItemFaltaHtml(i, 'pend')).join('')
+    : '';
+
+  $('ck-separados').innerHTML = d.sep.length ? `
+    <div class="flex items-center justify-between gap-2 mb-1.5">
+      <div class="font-black text-sm">✅ Separados — conferir (${d.sep.length})</div>
+      <button id="ck-marcar-todos" class="text-[11px] font-black text-brand-blue">${naoConf ? 'Marcar todos' : 'Desmarcar todos'}</button>
+    </div>
+    <div class="space-y-1">${d.sep.map(i => `
+      <label class="flex items-center gap-2.5 bg-brand-card border ${state.ckConferidos.has(i.id) ? 'border-emerald-500/40' : 'border-brand-border'} rounded-lg p-2 cursor-pointer">
+        <input type="checkbox" class="ck-check w-5 h-5 shrink-0 accent-emerald-500" data-id="${i.id}" ${state.ckConferidos.has(i.id) ? 'checked' : ''}>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 flex-wrap"><span class="font-black text-xs break-all">${esc(i.sku)}</span>${tagPassouRevisao(i)}${i.transferidoDe ? `<span class="tag-pill bg-amber-500/15 text-amber-300 border border-amber-500/40">↪ veio de ${esc(i.transferidoDe.galpao)}</span>` : ''}</div>
+          <div class="text-[10px] text-slate-400 break-words leading-snug">${esc(i.descricao||'')}</div>
+          <div class="text-[10px] text-slate-500">${esc(i.identificacao||'--')} · Qtd ${fmtQty(i.qtdSeparada)} · 👤 ${esc(i.operadorSeparou||'--')}</div>
+        </div>
+      </label>`).join('')}</div>` : '';
+
+  $('ck-fora').innerHTML = d.fora.length ? `
+    <div class="font-black text-sm text-amber-300 mb-1.5">↪ Passados pra outro ponto (${d.fora.length})</div>
+    <div class="space-y-1">${d.fora.map(i => `
+      <div class="bg-brand-card border border-amber-500/30 rounded-lg p-2">
+        <div class="font-black text-xs break-all">${esc(i.sku)} <span class="font-bold text-amber-300">→ ${esc(i.galpao||'--')}${i.localFisicoSugerido ? ' · ' + esc(i.localFisicoSugerido) : ''}</span></div>
+        <div class="text-[10px] text-slate-400 break-words">${esc(i.descricao||'')}</div>
+        <div class="text-[10px] text-slate-500">${i.status === 'separado' ? '✅ já separado lá' : 'ainda pendente lá'} · passado por ${esc((i.transferidoDe && i.transferidoDe.por) || '--')}</div>
+      </div>`).join('')}</div>` : '';
+
+  $('ck-acao').innerHTML = `<button id="ck-finalizar" class="w-full min-h-[52px] rounded-xl ${faltando ? 'bg-brand-yellow' : 'bg-brand-green'} text-black font-black text-sm">🧾 Finalizar checkout${faltando ? ' (com ' + faltando + ' faltando)' : ''}</button>`;
+
+  // eventos
+  $('ck-pendentes').querySelectorAll('.btn-ck-abrir').forEach(btn => btn.addEventListener('click', () => {
+    const id = btn.closest('[data-ck-item]').dataset.ckItem;
+    if(!state.operador){ ensureOperador(); return; }
+    openConfirmModal(state.fila[id] ? { id, ...state.fila[id] } : null);
+  }));
+  $('ck-separados').querySelectorAll('.ck-check').forEach(cb => cb.addEventListener('change', () => {
+    if(cb.checked) state.ckConferidos.add(cb.dataset.id); else state.ckConferidos.delete(cb.dataset.id);
+    ckSalvarConferidos(); renderCheckout();
+  }));
+  const bTodos = $('ck-marcar-todos');
+  if(bTodos) bTodos.addEventListener('click', () => {
+    if(naoConf) d.sep.forEach(i => state.ckConferidos.add(i.id)); else d.sep.forEach(i => state.ckConferidos.delete(i.id));
+    ckSalvarConferidos(); renderCheckout();
+  });
+  $('ck-finalizar').addEventListener('click', () => finalizarCheckout(d));
+  renderCheckoutHistorico();
+}
+
+async function finalizarCheckout(d){
+  const btn = $('ck-finalizar');
+  if(!btn || btn.disabled) return;
+  if(!state.operador){ ensureOperador(); return; }
+  const faltando = d.pend.concat(d.rev);
+  const conferidos = d.sep.filter(i => state.ckConferidos.has(i.id));
+  const naoConf = d.sep.length - conferidos.length;
+  let aviso = '';
+  if(faltando.length){
+    const linhas = faltando.slice(0, 8).map(i => `• ${i.sku} — ${String(i.descricao||'').slice(0, 40)} (faltam ${fmtQty(i.qtdPedida)})`);
+    if(faltando.length > 8) linhas.push(`• ...e mais ${faltando.length - 8}`);
+    aviso += `Ainda faltam ${faltando.length} item(ns) NÃO separado(s):` + '\n' + linhas.join('\n') + '\n\n';
+  }
+  if(naoConf > 0) aviso += `${naoConf} item(ns) separado(s) ainda não foram conferidos.` + '\n\n';
+  if(aviso && !confirm(aviso + 'Finalizar o checkout mesmo assim?')) return;
+
+  setBotaoCarregando(btn, true, 'Salvando...');
+  try {
+    const lote = LOTES.find(l => l.id === state.ckLote);
+    await db.ref(PATH_CHECKOUTS).push({
+      dia: state.ckDia,
+      lote: state.ckLote,
+      loteNome: lote ? lote.nome : 'Dia todo',
+      equipe: state.equipeFiltro,
+      galpao: state.galpaoFiltro,
+      operador: state.operador.nome,
+      finalizadoEm: nowTs(),
+      totalItens: d.pend.length + d.rev.length + d.falta.length + d.sep.length,
+      separados: d.sep.length,
+      conferidos: conferidos.length,
+      naoConferidos: naoConf,
+      semEstoque: d.falta.length,
+      faltando: faltando.length,
+      completo: faltando.length === 0,
+      pendentes: faltando.slice(0, 60).map(i => ({ sku: i.sku, descricao: String(i.descricao||'').slice(0, 80), faltam: Number(i.qtdPedida) || 0, identificacao: i.identificacao || '', status: i.status }))
+    });
+    toast(faltando.length ? `🧾 Checkout finalizado com ${faltando.length} item(ns) faltando` : '🧾 Checkout finalizado — tudo separado!', faltando.length ? 'warn' : 'ok');
+    state.ckConferidos = new Set(); ckSalvarConferidos();
+    renderCheckout();
+  } catch(e){
+    toast('Erro ao finalizar: ' + (e.message||e), 'error');
+  } finally {
+    setBotaoCarregando(btn, false);
+  }
+}
+
+function renderCheckoutHistorico(){
+  const lista = Object.entries(state.checkouts || {}).map(([id, v]) => ({ id, ...v }))
+    .filter(c => c.dia === state.ckDia)
+    .sort((a, b) => (b.finalizadoEm || 0) - (a.finalizadoEm || 0));
+  $('ck-historico').innerHTML = lista.length ? lista.map(c => {
+    const eq = EQUIPES[c.equipe] ? `${EQUIPES[c.equipe].icone} ${EQUIPES[c.equipe].nome}` : 'todas as equipes';
+    const gp = c.galpao && c.galpao !== 'todos' ? c.galpao : 'todos os galpões';
+    const pend = Array.isArray(c.pendentes) ? c.pendentes : [];
+    return `
+    <div class="bg-brand-card border ${c.completo ? 'border-emerald-500/30' : 'border-red-500/40'} rounded-xl p-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="font-black text-xs">${c.completo ? '✅' : '⚠'} ${esc(c.loteNome || '--')} · ${esc(eq)} · ${esc(gp)}</div>
+        <div class="text-[10px] text-slate-500 shrink-0">${c.finalizadoEm ? new Date(c.finalizadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</div>
+      </div>
+      <div class="text-[10px] text-slate-400 mt-0.5">👤 ${esc(c.operador||'--')} · ${c.separados||0} separados · ${c.conferidos||0} conferidos${c.faltando ? ` · <b class="text-red-300">${c.faltando} faltando</b>` : ''}${c.semEstoque ? ` · ${c.semEstoque} sem estoque` : ''}</div>
+      ${pend.length ? `<div class="text-[10px] text-red-300/80 mt-1 break-words">Ficou pendente: ${pend.slice(0, 6).map(p => esc(p.sku)).join(', ')}${pend.length > 6 ? '…' : ''}</div>` : ''}
+    </div>`;
+  }).join('') : '<div class="text-center text-slate-500 text-xs border border-dashed border-brand-border rounded-xl p-4">Nenhum checkout finalizado nesse dia ainda.</div>';
+}
+
+$('ck-lotes').addEventListener('click', e => {
+  const b = e.target.closest('.btn-ck-lote'); if(!b) return;
+  state.ckLote = b.dataset.lote; state.ckManual = true;
+  ckCarregarConferidos(); renderCheckout();
+});
+$('ck-dia').addEventListener('change', () => {
+  if(!$('ck-dia').value) return;
+  state.ckDia = $('ck-dia').value; state.ckManual = true;
+  state.ckLote = loteSugerido(state.ckDia);
+  ckCarregarConferidos(); renderCheckout();
+});
+$('ck-hoje').addEventListener('click', () => { state.ckManual = false; abrirCheckout(); });
 
 /* =========================================================================
  * FOTO DO PEDIDO (ERP) — salva no Google Drive via vesco-picking-relatorios.
