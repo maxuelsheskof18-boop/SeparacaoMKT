@@ -1,46 +1,27 @@
 {
-  "_comment": "Regras do projeto Firebase dedicado 'separacao-mkt'. Como é um projeto novo e vazio, pode colar o arquivo inteiro em Console Firebase > Realtime Database > Regras.",
-
+  "_comment": "Regras do separacao-mkt apos a migracao para Firebase Auth. Publicar SOMENTE depois que o painel novo estiver no ar na Vercel e os operadores tiverem entrado uma vez com nome e senha. Console Firebase > Realtime Database > Regras.",
   "rules": {
-
+    ".read": false,
+    ".write": false,
     "vesco_picking": {
-
-      "fila": {
-        "$itemId": {
-          ".read": true,
-          ".write": true,
-          ".validate": "newData.hasChildren(['sku','status','qtdPedida'])",
-          "sku": { ".validate": "newData.isString() && newData.val().length > 0" },
-          "status": { ".validate": "newData.val() === 'pendente' || newData.val() === 'revisao' || newData.val() === 'separado' || newData.val() === 'falta_definitiva'" },
-          "qtdPedida": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-          "qtdSeparada": { ".validate": "newData.isNumber() && newData.val() >= 0" }
-        }
-      },
-
-      "importacoes": {
-        "$importId": {
-          ".read": true,
-          ".write": true
-        }
-      },
-
-      "pausarAnuncios": {
-        "$skuId": {
-          ".read": true,
-          ".write": true
-        }
-      },
-
-      "localizacoes": {
-        "$skuKey": {
-          ".read": true,
-          ".write": true
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "operadores": {
+        ".read": false,
+        ".write": "auth != null",
+        "$key": {
+          ".read": true
         }
       }
-
+    },
+    "vesco_picking_erp": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "vesco_picking_full": {
+      ".read": "auth != null",
+      ".write": "auth != null"
     }
-
   },
-
-  "_producao_recomendado": "Este ruleset é aberto (qualquer pessoa com a URL do banco pode ler/escrever). Antes de ir para produção de verdade, ative Firebase Auth (mesmo que anônimo) e troque '.write': true por checagens de auth.uid, e mova o PIN da aba 'Pausar Anúncios' do cliente (index.html) para uma regra de servidor."
+  "_transicao": "vesco_picking/operadores/$key com leitura publica e temporario: permite conferir a senha antiga e migrar quem ainda nao entrou no painel novo, e recuperar acesso quando o admin redefine a senha. Depois que todos os operadores migrarem, trocar esse .read para auth != null. A lista inteira de operadores nunca fica publica, so um registro por nome conhecido."
 }

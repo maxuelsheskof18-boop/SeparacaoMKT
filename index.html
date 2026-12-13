@@ -33,6 +33,7 @@
 <!-- Firebase (Realtime Database) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 
 <!-- pdf.js (leitura de PDF no navegador) -->
 <script src="https://unpkg.com/pdfjs-dist@3.11.174/legacy/build/pdf.min.js"></script>
@@ -653,8 +654,9 @@ function equipeDe(obj){
 // a solução é comparar a versão atual com a última vista NESSE aparelho
 // (localStorage) — se mudou, mostra um modal com o que foi adicionado.
 // Pra lançar uma novidade: só bumpar APP_VERSAO e acrescentar um item aqui.
-const APP_VERSAO = '2026-11-18.1';
+const APP_VERSAO = '2026-12-12.1';
 const NOVIDADES_ATUAIS = [
+  'Segurança: agora o painel só carrega os dados depois do login do operador. Na primeira vez nesta versão, entre com seu nome e senha de sempre para migrar seu acesso.',
   'NOVO "🧾 Checkout" (aba do MKT): ao terminar de separar um lote (manhã, meio-dia ou tarde), confira aqui se nada ficou pra trás — o que NÃO foi separado aparece em vermelho no topo (dá pra abrir e separar na hora) e os separados você marca como conferidos. Ao finalizar fica registrado quem conferiu e o que sobrou.',
   'Botão "📍 Está em outro local" agora pede ONDE o produto está (galpão + local) e confirma: o item NÃO vai pra Revisão, continua pendente e aparece pro separador do galpão certo, já com o local indicado e a etiqueta "↪ veio de ...".',
   'MKT agora tem DUAS EQUIPES: 🔵 Bahia (SPX · Flex · Shopee) e 🟣 Mathias (ML coleta · ML agência · TikTok). Tem um seletor no topo (Todas / Bahia / Mathias). Ao importar um PDF você escolhe a equipe responsável, e cada equipe vê só a fila dela. No primeiro acesso você também escolhe a sua equipe. Pra ver tudo, é só marcar "Todas". (O ERP continua igual.)',
@@ -981,16 +983,39 @@ function setBotaoCarregando(btn, carregando, texto){
  * =======================================================================*/
 
 let db = null;
+let auth = null;
+let listenersIniciados = false;
 
 function initFirebase(){
   const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
   db = firebase.database(app);
+  auth = firebase.auth(app);
+  // Os dados só são escutados depois do login do operador (Firebase Auth).
+  // Antes disso a página não recebe fila, pedidos nem produtos.
+  auth.onAuthStateChanged(user => {
+    if(user){
+      iniciarListeners();
+      if(state.operador && state.operador.autenticado){
+        $('operador-nome').textContent = state.operador.nome;
+        $('modal-operador').classList.add('hidden');
+      }
+    } else if(state.operador && state.operador.autenticado){
+      // Sessão local antiga, sem login no Firebase: pede a senha uma vez
+      // para migrar o acesso (nome e senha continuam os mesmos).
+      abrirModalOperador();
+    }
+  });
 
   db.ref('.info/connected').on('value', snap => {
     const ok = !!snap.val();
     $('conn-dot').className = 'w-1.5 h-1.5 rounded-full ' + (ok ? 'bg-brand-green' : 'bg-brand-red');
     $('conn-txt').textContent = ok ? 'online' : 'sem conexão';
   });
+}
+
+function iniciarListeners(){
+  if(listenersIniciados || !db) return;
+  listenersIniciados = true;
 
   // Escuta os DOIS módulos ao mesmo tempo (não só o ativo) — assim trocar
   // de módulo no menu lateral é instantâneo, sem esperar reconectar nada.
@@ -1170,9 +1195,35 @@ function concluirLogin(nome, galpao, equipe){
   // A equipe do operador (cadastrada por ele no 1º acesso ou pelo admin) vira o
   // filtro de equipe. Sem equipe cadastrada, mantém o filtro que já estava.
   if(equipe) { state.equipeFiltro = (equipe === 'bahia' || equipe === 'mathias') ? equipe : 'todas'; safeSet('local', 'picking_equipe_filtro', state.equipeFiltro); pintarSeletorEquipe(); }
+  iniciarListeners();
   renderAll();
   const eqTxt = (state.modulo === 'mkt' && EQUIPES[state.equipeFiltro]) ? ` da equipe ${EQUIPES[state.equipeFiltro].nome}` : '';
   toast(`Bem-vindo, ${nome}! Separando só o que está em ${galpao}${eqTxt}.`, 'ok');
+}
+
+// Conta do operador no Firebase Auth: e-mail interno derivado do nome.
+// O sufixo garante o mínimo de 6 caracteres do Firebase mesmo para as
+// senhas antigas de 4-5 caracteres, sem o operador precisar trocar a senha.
+function emailOperador(key){ return key + '@vesco.local'; }
+function senhaFirebase(senha){ return senha + '::vesco-picking-v1'; }
+async function entrarFirebase(key, senha){
+  try {
+    await auth.signInWithEmailAndPassword(emailOperador(key), senhaFirebase(senha));
+    return true;
+  } catch(e){ return false; }
+}
+async function criarContaFirebase(key, senha){
+  try {
+    await auth.createUserWithEmailAndPassword(emailOperador(key), senhaFirebase(senha));
+  } catch(e){
+    if(e && e.code === 'auth/email-already-in-use'){
+      // Conta existe com outra senha (ex.: admin redefiniu no painel antigo).
+      // O administrador precisa excluir/redefinir esse usuário no console
+      // do Firebase para o operador migrar com a senha nova.
+      throw new Error('Seu acesso precisa ser liberado pelo administrador. Fale com ele.');
+    }
+    throw e;
+  }
 }
 
 $('btn-salvar-operador').addEventListener('click', async () => {
@@ -1189,6 +1240,14 @@ $('btn-salvar-operador').addEventListener('click', async () => {
 
   setBotaoCarregando(btn, true, 'Verificando...');
   try {
+    // 1) Tenta o login no Firebase (operador já migrado).
+    if(await entrarFirebase(key, senha)){
+      const rec = (await db.ref(`${PATH_OPERADORES}/${key}`).once('value')).val();
+      concluirLogin((rec && rec.nome) || nome, galpao, rec && rec.equipe);
+      return;
+    }
+    // 2) Ainda não migrado: confere a senha antiga e cria a conta no
+    // Firebase com a mesma senha, sem mudar a rotina do operador.
     const rec = (await db.ref(`${PATH_OPERADORES}/${key}`).once('value')).val();
     if(rec){
       if(await hashSenha(senha, rec.salt) !== rec.hash){
@@ -1196,6 +1255,7 @@ $('btn-salvar-operador').addEventListener('click', async () => {
         vibrate([40,60,40]);
         return;
       }
+      await criarContaFirebase(key, senha);
       concluirLogin(rec.nome || nome, galpao, rec.equipe);
       return;
     }
@@ -1212,6 +1272,7 @@ $('btn-salvar-operador').addEventListener('click', async () => {
     if(senha2El.value !== senha){ toast('As senhas não conferem', 'warn'); return; }
     const equipe = $('input-operador-equipe').value;
     if(!equipe){ toast('Escolha a sua equipe', 'warn'); return; }
+    await criarContaFirebase(key, senha);
     const cred = await montarCredenciais(senha);
     const result = await db.ref(`${PATH_OPERADORES}/${key}`).transaction(cur => {
       if(cur) return; // alguém cadastrou esse nome agora há pouco — não sobrescreve
