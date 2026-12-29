@@ -33,7 +33,6 @@
 <!-- Firebase (Realtime Database) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 
 <!-- pdf.js (leitura de PDF no navegador) -->
 <script src="https://unpkg.com/pdfjs-dist@3.11.174/legacy/build/pdf.min.js"></script>
@@ -85,6 +84,7 @@
       <button data-equipe="bahia" class="btn-equipe min-h-[38px] rounded-xl border text-xs font-black">🔵 Bahia</button>
       <button data-equipe="mathias" class="btn-equipe min-h-[38px] rounded-xl border text-xs font-black">🟣 Mathias</button>
     </div>
+    <div id="canal-switch" class="modulo-mkt mt-2 flex gap-1.5 overflow-x-auto" style="scrollbar-width:none"></div>
     <select id="sel-galpao" class="mt-2 w-full bg-brand-card border border-brand-border rounded-xl px-3 py-2.5 text-sm font-bold outline-none">
       <option value="todos">Todos os galpões</option>
     </select>
@@ -96,6 +96,7 @@
     <button id="btn-tabs-esq" class="shrink-0 w-6 h-8 rounded-lg bg-brand-card border border-brand-border text-slate-400 flex items-center justify-center text-xs">‹</button>
     <nav id="tabs-nav" class="flex-1 min-w-0 flex gap-1.5 overflow-x-auto scroll-smooth" style="scrollbar-width:none">
       <button data-tab="fila" class="tab-btn shrink-0 min-h-[38px] px-3 rounded-xl text-[11px] font-black bg-brand-orange text-black">Fila</button>
+      <button data-tab="atrasados" class="tab-btn modulo-mkt shrink-0 min-h-[38px] px-3 rounded-xl text-[11px] font-black bg-brand-card text-slate-300 border border-brand-border">⏰ Atrasados <span id="badge-atrasados" class="hidden ml-1 bg-brand-red text-white rounded-full px-1.5">0</span></button>
       <button data-tab="revisao" class="tab-btn shrink-0 min-h-[38px] px-3 rounded-xl text-[11px] font-black bg-brand-card text-slate-300 border border-brand-border">Revisão <span id="badge-revisao" class="hidden ml-1 bg-brand-yellow text-black rounded-full px-1.5">0</span></button>
       <button data-tab="importar" class="tab-btn modulo-mkt shrink-0 min-h-[38px] px-3 rounded-xl text-[11px] font-black bg-brand-card text-slate-300 border border-brand-border">Importar</button>
       <button data-tab="pedidos-erp" class="tab-btn modulo-erp hidden shrink-0 min-h-[38px] px-3 rounded-xl text-[11px] font-black bg-brand-card text-slate-300 border border-brand-border">📋 Pedidos</button>
@@ -173,6 +174,22 @@
     </div>
 
     <div id="lista-fila" class="space-y-2"></div>
+  </section>
+
+  <!-- ============ VIEW: ATRASADOS (MKT) ============ -->
+  <section id="view-atrasados" class="view-panel hidden space-y-2">
+    <div class="bg-brand-red/10 border border-brand-red/40 rounded-xl p-3 text-[11px] text-red-200">
+      O que entrou em <b>dias anteriores</b> e ninguém separou nem confirmou como falta. Saiu da Fila pra ela começar o dia do zero — dá pra separar direto daqui ou trazer de volta pra fila de hoje.
+    </div>
+    <div class="flex gap-2">
+      <button id="btn-at-todos" class="flex-1 min-h-[42px] rounded-xl bg-brand-card2 border border-brand-border text-xs font-black">☑ Selecionar todos</button>
+      <button id="btn-at-baixa" class="flex-1 min-h-[42px] rounded-xl bg-brand-yellow text-black text-xs font-black disabled:opacity-40" disabled>🧹 Dar baixa (0)</button>
+    </div>
+    <div id="lista-atrasados" class="space-y-2"></div>
+    <details id="at-historico-wrap" class="bg-brand-card border border-brand-border rounded-xl p-3">
+      <summary class="font-black text-xs cursor-pointer">🗂 Baixas dos últimos 7 dias (<span id="at-historico-qtd">0</span>)</summary>
+      <div id="at-historico" class="space-y-1.5 mt-2"></div>
+    </details>
   </section>
 
   <!-- ============ VIEW: REVISÃO ============ -->
@@ -552,6 +569,37 @@
   </div>
 </div>
 
+<!-- ===================== MODAL: BAIXA EM MASSA DOS ATRASADOS ===================== -->
+<div id="modal-baixa" class="hidden fixed inset-0 z-[92] bg-black/85 flex items-end sm:items-center justify-center p-2">
+  <div class="modal-card w-full max-w-md bg-brand-card border border-brand-border rounded-2xl p-4 space-y-3 max-h-[92vh] overflow-y-auto">
+    <div>
+      <div class="font-black text-base">🧹 Dar baixa em <span id="baixa-qtd">0</span> item(ns)</div>
+      <div class="text-[11px] text-slate-400 mt-1">Eles saem de Atrasados. Dá pra desfazer depois em "Baixas dos últimos 7 dias".</div>
+    </div>
+    <div>
+      <div class="text-[10px] text-slate-500 font-bold uppercase mb-1">Por quê?</div>
+      <select id="baixa-motivo" class="w-full bg-black/40 border border-brand-border rounded-xl px-3 py-3 font-bold outline-none">
+        <option value="">Escolha o motivo…</option>
+        <option value="__falta__">📭 Não tem o produto (vira Falta definitiva)</option>
+        <option value="Pedido cancelado">❌ Pedido cancelado</option>
+        <option value="Já foi enviado, só não deram baixa">✔ Já foi enviado, só não deram baixa</option>
+        <option value="Lista importada em duplicidade">📄 Lista importada em duplicidade</option>
+        <option value="Aguardando reposição do fornecedor">🚚 Aguardando reposição do fornecedor</option>
+        <option value="Não deu tempo de separar">⏰ Não deu tempo de separar</option>
+        <option value="Outro">✍ Outro (escreva abaixo)</option>
+      </select>
+    </div>
+    <div>
+      <div class="text-[10px] text-slate-500 font-bold uppercase mb-1">Observação</div>
+      <textarea id="baixa-obs" rows="2" placeholder="Detalhe, se precisar" class="w-full bg-black/40 border border-brand-border rounded-xl px-3 py-2.5 outline-none"></textarea>
+    </div>
+    <div class="grid grid-cols-1 gap-2 pt-1">
+      <button id="btn-baixa-confirmar" class="min-h-[48px] rounded-xl bg-brand-yellow text-black font-black text-sm">Confirmar baixa</button>
+      <button id="btn-baixa-cancelar" class="min-h-[42px] rounded-xl bg-transparent border border-brand-border font-bold text-xs text-slate-400">Cancelar</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===================== MODAL: OPERADORES E SENHAS (admin) ===================== -->
 <div id="modal-operadores-admin" class="hidden fixed inset-0 z-[97] bg-black/85 flex items-end sm:items-center justify-center p-2">
   <div class="modal-card w-full max-w-md bg-brand-card border border-brand-border rounded-2xl p-4 space-y-3 max-h-[92vh] overflow-y-auto">
@@ -649,14 +697,45 @@ function equipeDe(obj){
   return (obj && obj.equipe && EQUIPES[obj.equipe] ? obj.equipe : '') || inferirEquipe(obj && obj.identificacao);
 }
 
+// CANAL = de qual lista/folha o item veio (Flex, SPX, Shopee...). Descoberto
+// pelo texto da identificação ("FLEX 1", "spx 3", "TIK TOK"). Serve de filtro
+// pra separar só o que for de um canal. Não reconhecido (Amazon, Magalu,
+// vazio...) cai em "outros".
+const CANAIS = [
+  { id: 'flex',   nome: 'Flex',   re: /flex/ },
+  { id: 'spx',    nome: 'SPX',    re: /spx/ },
+  { id: 'shopee', nome: 'Shopee', re: /shopee|shoppe/ },
+  { id: 'ml',     nome: 'ML',     re: /\bml\d*\b|coleta|agencia/ },
+  { id: 'tiktok', nome: 'TikTok', re: /tik ?tok|\bttk\b/ }
+];
+function canalNome(id){ const c = CANAIS.find(x => x.id === id); return c ? c.nome : 'Outros'; }
+function canalDeTexto(txt){
+  const t = String(txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const c = CANAIS.find(x => x.re.test(t));
+  return c ? c.id : 'outros';
+}
+// Identificações que um item (ou importação) representa: dos pedidos que
+// ainda estão nele; se já não sobrou nenhum, das partes já separadas; no
+// último caso, a identificação do próprio registro.
+function identsDe(obj){
+  const nomes = [];
+  if(obj && Array.isArray(obj.pedidosAgrupados)) obj.pedidosAgrupados.forEach(p => nomes.push(p.identificacao));
+  if(!nomes.length && obj && Array.isArray(obj.separacoesParciais)) obj.separacoesParciais.forEach(p => nomes.push(p.identificacao));
+  if(!nomes.length) nomes.push(obj && obj.identificacao);
+  return nomes;
+}
+function canaisDe(obj){ return new Set(identsDe(obj).map(canalDeTexto)); }
+
 // Aviso de "novidades": como o app é usado por vários operadores em
 // dispositivos diferentes e não tem forma de "avisar todo mundo" ativamente,
 // a solução é comparar a versão atual com a última vista NESSE aparelho
 // (localStorage) — se mudou, mostra um modal com o que foi adicionado.
 // Pra lançar uma novidade: só bumpar APP_VERSAO e acrescentar um item aqui.
-const APP_VERSAO = '2026-12-12.1';
+const APP_VERSAO = '2026-12-29.2';
 const NOVIDADES_ATUAIS = [
-  'Segurança: agora o painel só carrega os dados depois do login do operador. Na primeira vez nesta versão, entre com seu nome e senha de sempre para migrar seu acesso.',
+  'Aba Atrasados: agora dá pra limpar em massa (admin, pede PIN). Marque os itens (ou o dia inteiro), toque em "🧹 Dar baixa" e informe o motivo: não tem o produto, pedido cancelado, já enviado, duplicidade etc. Fica registrado quem fez e dá pra desfazer.',
+  'Nova aba "⏰ Atrasados" (MKT): a Fila agora começa o dia do zero. O que entrou em dias anteriores e não foi separado nem confirmado como falta vai pra lá, separado por data. Dá pra separar direto de lá ou tocar em "Trazer pra fila de hoje".',
+  'Novo filtro de CANAL no topo (MKT): Flex, SPX, Shopee, ML, TikTok e Outros, cada um com a quantidade que ainda falta. Marque um e a fila, a revisão, os separados e o checkout mostram só o que veio daquela lista. Se o produto junta canais (ex: Flex + SPX), o app já marca "Só Flex (N un.)" na hora de separar, pra não levar junto o que é dos outros canais.',
   'NOVO "🧾 Checkout" (aba do MKT): ao terminar de separar um lote (manhã, meio-dia ou tarde), confira aqui se nada ficou pra trás — o que NÃO foi separado aparece em vermelho no topo (dá pra abrir e separar na hora) e os separados você marca como conferidos. Ao finalizar fica registrado quem conferiu e o que sobrou.',
   'Botão "📍 Está em outro local" agora pede ONDE o produto está (galpão + local) e confirma: o item NÃO vai pra Revisão, continua pendente e aparece pro separador do galpão certo, já com o local indicado e a etiqueta "↪ veio de ...".',
   'MKT agora tem DUAS EQUIPES: 🔵 Bahia (SPX · Flex · Shopee) e 🟣 Mathias (ML coleta · ML agência · TikTok). Tem um seletor no topo (Todas / Bahia / Mathias). Ao importar um PDF você escolhe a equipe responsável, e cada equipe vê só a fila dela. No primeiro acesso você também escolhe a sua equipe. Pra ver tudo, é só marcar "Todas". (O ERP continua igual.)',
@@ -758,7 +837,8 @@ async function reverterItemParaFila(itemId){
       cur.status = 'pendente';
       ['qtdSeparada','localFisico','operadorSeparou','dataHoraSeparado','tempoBuscaMs','buscaIniciadaEm','buscaIniciadaPor',
        'revisaoMotivo','revisaoOperador1','revisaoTs1','revisaoMotivo2','revisaoOperador2','revisaoTs2','passouRevisao',
-       'sobra','sobraMotivo','sobraObs','sobraOperador','sobraTs','emSeparacaoPor','emSeparacaoDesde','separacoesParciais'
+       'sobra','sobraMotivo','sobraObs','sobraOperador','sobraTs','emSeparacaoPor','emSeparacaoDesde','separacoesParciais',
+       'baixaStatusAntes','baixaMotivo','baixaObs','baixaPor','baixaEm'
       ].forEach(k => { delete cur[k]; });
       cur.atualizadoEm = nowTs();
       cur.revertidoPor = state.operador ? state.operador.nome : 'admin';
@@ -813,6 +893,7 @@ const state = {
   operador: JSON.parse(safeGet('local', 'picking_operador') || 'null'),
   galpaoFiltro: safeGet('local', 'picking_galpao_filtro') || 'todos', // ajustado logo abaixo pelo galpão do operador, se ele nunca escolheu um filtro
   equipeFiltro: safeGet('local', 'picking_equipe_filtro') || 'todas', // 'todas' | 'bahia' | 'mathias' (só MKT)
+  canalFiltro: safeGet('local', 'picking_canal_filtro') || 'todos',   // 'todos' | 'flex' | 'spx' | 'shopee' | 'ml' | 'tiktok' | 'outros' (só MKT)
   pdfRows: [],
   pdfFileName: '',
   pdfFileHash: '',
@@ -983,39 +1064,16 @@ function setBotaoCarregando(btn, carregando, texto){
  * =======================================================================*/
 
 let db = null;
-let auth = null;
-let listenersIniciados = false;
 
 function initFirebase(){
   const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
   db = firebase.database(app);
-  auth = firebase.auth(app);
-  // Os dados só são escutados depois do login do operador (Firebase Auth).
-  // Antes disso a página não recebe fila, pedidos nem produtos.
-  auth.onAuthStateChanged(user => {
-    if(user){
-      iniciarListeners();
-      if(state.operador && state.operador.autenticado){
-        $('operador-nome').textContent = state.operador.nome;
-        $('modal-operador').classList.add('hidden');
-      }
-    } else if(state.operador && state.operador.autenticado){
-      // Sessão local antiga, sem login no Firebase: pede a senha uma vez
-      // para migrar o acesso (nome e senha continuam os mesmos).
-      abrirModalOperador();
-    }
-  });
 
   db.ref('.info/connected').on('value', snap => {
     const ok = !!snap.val();
     $('conn-dot').className = 'w-1.5 h-1.5 rounded-full ' + (ok ? 'bg-brand-green' : 'bg-brand-red');
     $('conn-txt').textContent = ok ? 'online' : 'sem conexão';
   });
-}
-
-function iniciarListeners(){
-  if(listenersIniciados || !db) return;
-  listenersIniciados = true;
 
   // Escuta os DOIS módulos ao mesmo tempo (não só o ativo) — assim trocar
   // de módulo no menu lateral é instantâneo, sem esperar reconectar nada.
@@ -1195,35 +1253,9 @@ function concluirLogin(nome, galpao, equipe){
   // A equipe do operador (cadastrada por ele no 1º acesso ou pelo admin) vira o
   // filtro de equipe. Sem equipe cadastrada, mantém o filtro que já estava.
   if(equipe) { state.equipeFiltro = (equipe === 'bahia' || equipe === 'mathias') ? equipe : 'todas'; safeSet('local', 'picking_equipe_filtro', state.equipeFiltro); pintarSeletorEquipe(); }
-  iniciarListeners();
   renderAll();
   const eqTxt = (state.modulo === 'mkt' && EQUIPES[state.equipeFiltro]) ? ` da equipe ${EQUIPES[state.equipeFiltro].nome}` : '';
   toast(`Bem-vindo, ${nome}! Separando só o que está em ${galpao}${eqTxt}.`, 'ok');
-}
-
-// Conta do operador no Firebase Auth: e-mail interno derivado do nome.
-// O sufixo garante o mínimo de 6 caracteres do Firebase mesmo para as
-// senhas antigas de 4-5 caracteres, sem o operador precisar trocar a senha.
-function emailOperador(key){ return key + '@vesco.local'; }
-function senhaFirebase(senha){ return senha + '::vesco-picking-v1'; }
-async function entrarFirebase(key, senha){
-  try {
-    await auth.signInWithEmailAndPassword(emailOperador(key), senhaFirebase(senha));
-    return true;
-  } catch(e){ return false; }
-}
-async function criarContaFirebase(key, senha){
-  try {
-    await auth.createUserWithEmailAndPassword(emailOperador(key), senhaFirebase(senha));
-  } catch(e){
-    if(e && e.code === 'auth/email-already-in-use'){
-      // Conta existe com outra senha (ex.: admin redefiniu no painel antigo).
-      // O administrador precisa excluir/redefinir esse usuário no console
-      // do Firebase para o operador migrar com a senha nova.
-      throw new Error('Seu acesso precisa ser liberado pelo administrador. Fale com ele.');
-    }
-    throw e;
-  }
 }
 
 $('btn-salvar-operador').addEventListener('click', async () => {
@@ -1240,14 +1272,6 @@ $('btn-salvar-operador').addEventListener('click', async () => {
 
   setBotaoCarregando(btn, true, 'Verificando...');
   try {
-    // 1) Tenta o login no Firebase (operador já migrado).
-    if(await entrarFirebase(key, senha)){
-      const rec = (await db.ref(`${PATH_OPERADORES}/${key}`).once('value')).val();
-      concluirLogin((rec && rec.nome) || nome, galpao, rec && rec.equipe);
-      return;
-    }
-    // 2) Ainda não migrado: confere a senha antiga e cria a conta no
-    // Firebase com a mesma senha, sem mudar a rotina do operador.
     const rec = (await db.ref(`${PATH_OPERADORES}/${key}`).once('value')).val();
     if(rec){
       if(await hashSenha(senha, rec.salt) !== rec.hash){
@@ -1255,7 +1279,6 @@ $('btn-salvar-operador').addEventListener('click', async () => {
         vibrate([40,60,40]);
         return;
       }
-      await criarContaFirebase(key, senha);
       concluirLogin(rec.nome || nome, galpao, rec.equipe);
       return;
     }
@@ -1272,7 +1295,6 @@ $('btn-salvar-operador').addEventListener('click', async () => {
     if(senha2El.value !== senha){ toast('As senhas não conferem', 'warn'); return; }
     const equipe = $('input-operador-equipe').value;
     if(!equipe){ toast('Escolha a sua equipe', 'warn'); return; }
-    await criarContaFirebase(key, senha);
     const cred = await montarCredenciais(senha);
     const result = await db.ref(`${PATH_OPERADORES}/${key}`).transaction(cur => {
       if(cur) return; // alguém cadastrou esse nome agora há pouco — não sobrescreve
@@ -1409,6 +1431,34 @@ $('sel-galpao').addEventListener('change', e => {
   renderAll();
 });
 
+// Chips de canal no topo (MKT): Todos / Flex / SPX / Shopee / ML / TikTok / Outros,
+// cada um com quantos itens em aberto (pendente + revisão) tem naquele canal.
+function renderCanais(){
+  const box = $('canal-switch');
+  if(!box || state.modulo !== 'mkt') return;
+  // na aba Atrasados os chips contam os atrasados; nas outras, a fila de hoje
+  const naAbaAtrasados = !$('view-atrasados').classList.contains('hidden');
+  const abertos = itemsArray().filter(i => (i.status === 'pendente' || i.status === 'revisao') && passaGalpao(i) && passaEquipe(i) && ehAtrasado(i) === naAbaAtrasados);
+  const cont = {};
+  abertos.forEach(i => canaisDe(i).forEach(c => { cont[c] = (cont[c] || 0) + 1; }));
+  const ids = [...CANAIS.map(c => c.id), 'outros'];
+  const chips = [{ id: 'todos', nome: 'Todos os canais', n: abertos.length }].concat(ids.map(id => ({ id, nome: canalNome(id), n: cont[id] || 0 })));
+  box.innerHTML = chips.map(c => {
+    const ativo = state.canalFiltro === c.id;
+    const vazio = c.id !== 'todos' && c.n === 0 && !ativo;
+    return `<button class="btn-canal shrink-0 min-h-[34px] px-3 rounded-full border text-[11px] font-black whitespace-nowrap ${ativo ? 'bg-sky-400 text-black border-sky-300' : 'bg-brand-card text-slate-300 border-brand-border'} ${vazio ? 'opacity-40' : ''}" data-canal="${c.id}">${esc(c.nome)} <span class="${ativo ? 'bg-black/20' : 'bg-white/10'} rounded-full px-1.5 ml-0.5">${c.n}</span></button>`;
+  }).join('');
+}
+function definirCanalFiltro(id){
+  state.canalFiltro = id || 'todos';
+  safeSet('local', 'picking_canal_filtro', state.canalFiltro);
+  renderAll();
+}
+$('canal-switch').addEventListener('click', e => {
+  const b = e.target.closest('.btn-canal'); if(!b) return;
+  definirCanalFiltro(b.dataset.canal);
+});
+
 // Seletor de equipe no topo (MKT): Todas / Bahia / Mathias.
 function pintarSeletorEquipe(){
   document.querySelectorAll('.btn-equipe').forEach(b => {
@@ -1459,6 +1509,8 @@ function switchTab(tab){
   });
   $('fab-bipar').classList.toggle('hidden', tab === 'importar' || tab === 'pedidos-erp' || tab === 'pausar' || tab === 'produtividade' || tab === 'sobras' || tab === 'separados' || tab === 'checkout');
   if(tab === 'checkout') abrirCheckout();
+  if(tab === 'atrasados') renderAtrasados();
+  renderCanais();
   if(tab === 'produtividade') renderProdutividade();
   if(tab === 'separados') renderSeparados();
   if(tab === 'sobras') renderSobras();
@@ -1522,6 +1574,7 @@ function renderAll(){
   renderKpis();
   renderFila();
   renderRevisao();
+  renderAtrasados();
   renderPausar();
   if(!$('view-produtividade').classList.contains('hidden')) renderProdutividade();
   if(!$('view-separados').classList.contains('hidden')) renderSeparados();
@@ -1537,10 +1590,11 @@ function renderAll(){
 }
 
 function renderKpis(){
+  renderCanais();
   const todos = itemsArray();
   // Contadores seguem o galpão escolhido — senão o separador veria "22
   // pendentes" e só 8 na lista (os outros são do ponto de outra pessoa).
-  const arr = todos.filter(passaFiltros);
+  const arr = todos.filter(i => passaFiltros(i) && !ehAtrasado(i));
   $('kpi-pendentes').textContent = arr.filter(i => i.status === 'pendente').length;
   const revisao = arr.filter(i => i.status === 'revisao').length;
   $('kpi-revisao').textContent = revisao;
@@ -1548,13 +1602,15 @@ function renderKpis(){
   $('kpi-faltando').textContent = arr.filter(i => i.status === 'falta_definitiva').length;
 
   const aviso = $('aviso-galpao');
-  const abertos = todos.filter(i => i.status === 'pendente' || i.status === 'revisao');
-  const outrosGalpoes = abertos.filter(i => !passaGalpao(i) && passaEquipe(i)).length;
+  const abertos = todos.filter(i => (i.status === 'pendente' || i.status === 'revisao') && !ehAtrasado(i));
+  const outrosGalpoes = abertos.filter(i => !passaGalpao(i) && passaVisao(i)).length;
   const outraEquipe = abertos.filter(i => !passaEquipe(i)).length;
+  const outroCanal = abertos.filter(i => passaEquipe(i) && !passaCanal(i)).length;
   const partes = [];
   if(state.modulo === 'mkt' && state.equipeFiltro !== 'todas'){
     partes.push(`${EQUIPES[state.equipeFiltro].icone} Equipe ${EQUIPES[state.equipeFiltro].nome} (${EQUIPES[state.equipeFiltro].canais})`);
   }
+  if(state.modulo === 'mkt' && state.canalFiltro !== 'todos') partes.push(`🏷 ${canalNome(state.canalFiltro)}`);
   if(state.galpaoFiltro !== 'todos') partes.push(`📍 ${state.galpaoFiltro}`);
   if(!partes.length){
     aviso.textContent = state.modulo === 'mkt'
@@ -1565,6 +1621,7 @@ function renderKpis(){
     let txt = 'Separando só: ' + partes.join(' · ');
     const fora = [];
     if(outraEquipe) fora.push(`${outraEquipe} de outra equipe`);
+    if(outroCanal) fora.push(`${outroCanal} de outros canais`);
     if(outrosGalpoes) fora.push(`${outrosGalpoes} em outros galpões`);
     if(fora.length) txt += ` — fora do seu filtro: ${fora.join(', ')}`;
     aviso.textContent = txt;
@@ -1574,6 +1631,208 @@ function renderKpis(){
   if(revisao > 0){ badge.textContent = revisao; badge.classList.remove('hidden'); }
   else badge.classList.add('hidden');
 }
+
+// ---------- Virada do dia (MKT) ----------
+// O que foi importado em dia anterior e continua em aberto (pendente/revisão)
+// sai da Fila/Revisão e fica na aba "Atrasados". Nada é movido nem apagado no
+// banco: é só a data de entrada comparada com hoje, então "vira" sozinho à
+// meia-noite em todos os aparelhos.
+const PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+// A chave criada pelo Firebase (importId) carrega o horário da importação.
+function tsDoPushId(id){
+  const s = String(id || '');
+  if(s.length !== 20) return 0;
+  let t = 0;
+  for(let i = 0; i < 8; i++){ const v = PUSH_CHARS.indexOf(s[i]); if(v < 0) return 0; t = t * 64 + v; }
+  return t;
+}
+// Última vez que o item "entrou": criação, pedido mais novo somado nele,
+// devolução pelo admin (↩️) ou "Trazer pra hoje".
+function entradaDoItem(item){
+  let t = Math.max(Number(item.criadoEm) || 0, Number(item.reabertoEm) || 0, Number(item.revertidoEm) || 0, tsDoPushId(item.importId));
+  if(Array.isArray(item.pedidosAgrupados)) item.pedidosAgrupados.forEach(p => { t = Math.max(t, tsDoPushId(p.importId)); });
+  return t;
+}
+function ehAtrasado(item){
+  if(state.modulo !== 'mkt') return false; // ERP tem data de entrega própria, segue como era
+  if(item.status !== 'pendente' && item.status !== 'revisao') return false;
+  const t = entradaDoItem(item);
+  return !!t && dataLocalISO(t) < hojeISO();
+}
+function diaMes(ts){ return dataLocalISO(ts).split('-').reverse().slice(0, 2).join('/'); }
+
+function atrasadosVisiveis(){ return itemsArray().filter(i => ehAtrasado(i) && passaFiltros(i)); }
+// Só conta o que está marcado E aparecendo (nunca mexe em item escondido pelo filtro).
+function atrasadosMarcados(){
+  if(!state.atrasadosSel) state.atrasadosSel = new Set();
+  return atrasadosVisiveis().filter(i => state.atrasadosSel.has(i.id));
+}
+function atualizarBarraAtrasados(){
+  const n = atrasadosMarcados().length, total = atrasadosVisiveis().length;
+  const b = $('btn-at-baixa');
+  b.textContent = `🧹 Dar baixa (${n})`;
+  b.disabled = !n;
+  $('btn-at-todos').textContent = (total && n === total) ? '☐ Desmarcar todos' : '☑ Selecionar todos';
+}
+
+function renderAtrasados(){
+  const todos = atrasadosVisiveis();
+  const badge = $('badge-atrasados');
+  badge.textContent = todos.length;
+  badge.classList.toggle('hidden', !todos.length);
+  const box = $('lista-atrasados');
+  if($('view-atrasados').classList.contains('hidden')) return;
+  atualizarBarraAtrasados();
+  renderBaixas();
+  if(!todos.length){
+    box.innerHTML = '<div class="text-center text-slate-500 text-xs border border-dashed border-brand-border rounded-xl p-6">Nada atrasado. 👏</div>';
+    return;
+  }
+  const porDia = {};
+  todos.forEach(i => { const k = dataLocalISO(entradaDoItem(i)); (porDia[k] = porDia[k] || []).push(i); });
+  box.innerHTML = Object.keys(porDia).sort().reverse().map(dia => `
+    <div class="flex items-center justify-between gap-2 pt-1">
+      <div class="font-black text-sm text-red-300">Entrou em ${dia.split('-').reverse().join('/')} · ${porDia[dia].length} item(ns)</div>
+      <button class="btn-at-dia shrink-0 text-[11px] font-black text-brand-blue" data-dia="${dia}">marcar o dia</button>
+    </div>
+    ${porDia[dia].map(i => `<div class="space-y-1">
+      <label class="flex items-center gap-2 px-1 py-1 cursor-pointer"><input type="checkbox" class="at-check w-5 h-5 accent-yellow-500" data-id="${i.id}" ${state.atrasadosSel.has(i.id) ? 'checked' : ''}><span class="text-[11px] font-black text-slate-400">Selecionar</span></label>
+      ${itemCardHtml(i)}<button class="btn-trazer-hoje w-full min-h-[36px] rounded-xl bg-brand-card2 border border-brand-border text-[11px] font-black text-slate-300" data-id="${i.id}">↪ Trazer pra fila de hoje</button></div>`).join('')}
+  `).join('');
+  bindOpenButtons(box);
+  box.querySelectorAll('.at-check').forEach(cb => cb.addEventListener('change', () => {
+    if(cb.checked) state.atrasadosSel.add(cb.dataset.id); else state.atrasadosSel.delete(cb.dataset.id);
+    atualizarBarraAtrasados();
+  }));
+  box.querySelectorAll('.btn-at-dia').forEach(btn => btn.addEventListener('click', () => {
+    const ids = porDia[btn.dataset.dia].map(i => i.id);
+    const todosMarcados = ids.every(id => state.atrasadosSel.has(id));
+    ids.forEach(id => todosMarcados ? state.atrasadosSel.delete(id) : state.atrasadosSel.add(id));
+    renderAtrasados();
+  }));
+  box.querySelectorAll('.btn-trazer-hoje').forEach(btn => btn.addEventListener('click', async () => {
+    const item = state.fila[btn.dataset.id];
+    if(!item) return;
+    try {
+      await db.ref(`${pathFila()}/${btn.dataset.id}`).update({ reabertoEm: nowTs(), reabertoPor: state.operador ? state.operador.nome : '', atualizadoEm: nowTs() });
+      toast(`↪ ${item.sku} voltou pra fila de hoje`, 'ok');
+    } catch(e){ toast('Erro: ' + (e.message || e), 'error'); }
+  }));
+}
+
+// Dá baixa em UM item atrasado. 'falta' = não tem o produto (Falta definitiva,
+// e avisa a equipe pra pausar o anúncio); senão vira 'baixado' com o motivo.
+// Devolve o item salvo, ou null se alguém já tinha separado/baixado.
+async function darBaixaItem(id, motivo, obs){
+  const falta = motivo === '__falta__';
+  const quem = state.operador ? state.operador.nome : 'admin';
+  const result = await db.ref(`${pathFila()}/${id}`).transaction(cur => {
+    if(!cur) return cur;
+    if(cur.status !== 'pendente' && cur.status !== 'revisao') return; // já resolvido por outro
+    const agora = nowTs();
+    cur.baixaStatusAntes = cur.status;
+    cur.status = falta ? 'falta_definitiva' : 'baixado';
+    cur.baixaMotivo = falta ? 'Não tem o produto' : motivo;
+    cur.baixaObs = obs || null;
+    cur.baixaPor = quem;
+    cur.baixaEm = agora;
+    cur.atualizadoEm = agora;
+    cur.emSeparacaoPor = null;
+    cur.emSeparacaoDesde = null;
+    return cur;
+  });
+  if(!result.committed) return null;
+  const salvo = result.snapshot.val();
+  if(!salvo) return null;
+  if(falta && pathPausar()){
+    await db.ref(`${pathPausar()}/${id}`).set({
+      sku: salvo.sku, descricao: salvo.descricao || '', identificacao: salvo.identificacao || '', galpao: salvo.galpao || '',
+      motivo: 'Baixa de atrasado: não tem o produto' + (obs ? ' — ' + obs : ''),
+      operador1: salvo.revisaoOperador1 || '', operador2: quem, status: 'aberto', criadoEm: nowTs()
+    });
+  }
+  return salvo;
+}
+
+async function desfazerBaixa(id){
+  if(!pedirPinAdmin()) return;
+  try {
+    let eraFalta = false;
+    const result = await db.ref(`${pathFila()}/${id}`).transaction(cur => {
+      if(!cur) return cur;
+      if(!cur.baixaEm || (cur.status !== 'baixado' && cur.status !== 'falta_definitiva')) return;
+      eraFalta = cur.status === 'falta_definitiva';
+      cur.status = cur.baixaStatusAntes || 'pendente';
+      ['baixaStatusAntes','baixaMotivo','baixaObs','baixaPor','baixaEm'].forEach(k => { delete cur[k]; });
+      cur.atualizadoEm = nowTs();
+      return cur;
+    });
+    if(!result.committed){ toast('Esse item já mudou de estado.', 'warn'); return; }
+    if(eraFalta && pathPausar()) await db.ref(`${pathPausar()}/${id}`).remove();
+    toast('↩ Baixa desfeita', 'ok');
+  } catch(e){ toast('Erro: ' + (e.message || e), 'error'); }
+}
+
+function renderBaixas(){
+  const desde = nowTs() - 7 * 86400000;
+  const lista = itemsArray().filter(i => i.baixaEm && i.baixaEm >= desde && (i.status === 'baixado' || i.status === 'falta_definitiva') && passaVisao(i))
+    .sort((a, b) => b.baixaEm - a.baixaEm);
+  $('at-historico-qtd').textContent = lista.length;
+  $('at-historico').innerHTML = lista.length ? lista.slice(0, 80).map(i => `
+    <div class="bg-black/20 border border-brand-border rounded-lg p-2 flex items-center gap-2">
+      <div class="min-w-0 flex-1">
+        <div class="font-black text-xs break-all">${esc(i.sku)}</div>
+        <div class="text-[10px] text-slate-400 break-words">${esc(i.descricao||'')}</div>
+        <div class="text-[10px] text-yellow-300 font-bold">${esc(i.baixaMotivo||'--')}${i.baixaObs ? ' — ' + esc(i.baixaObs) : ''}</div>
+        <div class="text-[10px] text-slate-500">👤 ${esc(i.baixaPor||'--')} · ${new Date(i.baixaEm).toLocaleString('pt-BR')} · faltavam ${fmtQty(i.qtdPedida)}</div>
+      </div>
+      <button class="btn-desfazer-baixa shrink-0 min-h-[34px] px-2 rounded-lg bg-brand-card2 border border-brand-border text-[10px] font-black" data-id="${i.id}">↩ Desfazer</button>
+    </div>`).join('') : '<div class="text-[11px] text-slate-500 text-center p-2">Nenhuma baixa nos últimos 7 dias.</div>';
+  $('at-historico').querySelectorAll('.btn-desfazer-baixa').forEach(btn => btn.addEventListener('click', () => desfazerBaixa(btn.dataset.id)));
+}
+
+$('btn-at-todos').addEventListener('click', () => {
+  const vis = atrasadosVisiveis();
+  if(!state.atrasadosSel) state.atrasadosSel = new Set();
+  const todosMarcados = vis.length && vis.every(i => state.atrasadosSel.has(i.id));
+  if(todosMarcados) state.atrasadosSel.clear(); else vis.forEach(i => state.atrasadosSel.add(i.id));
+  renderAtrasados();
+});
+$('btn-at-baixa').addEventListener('click', () => {
+  const marcados = atrasadosMarcados();
+  if(!marcados.length) return;
+  if(!state.operador){ ensureOperador(); return; }
+  if(!pedirPinAdmin()) return;
+  state.baixaIds = marcados.map(i => i.id); // congela o que foi confirmado
+  $('baixa-qtd').textContent = state.baixaIds.length;
+  $('baixa-motivo').value = '';
+  $('baixa-obs').value = '';
+  $('modal-baixa').classList.remove('hidden');
+});
+$('btn-baixa-cancelar').addEventListener('click', () => $('modal-baixa').classList.add('hidden'));
+$('btn-baixa-confirmar').addEventListener('click', async () => {
+  const btn = $('btn-baixa-confirmar');
+  if(btn.disabled) return;
+  const motivo = $('baixa-motivo').value;
+  const obs = $('baixa-obs').value.trim();
+  if(!motivo){ toast('Escolha o motivo', 'warn'); return; }
+  if(motivo === 'Outro' && !obs){ toast('Escreva o motivo na observação', 'warn'); return; }
+  const ids = state.baixaIds || [];
+  setBotaoCarregando(btn, true, `Salvando 0/${ids.length}...`);
+  let ok = 0, ignorados = 0, erros = 0;
+  for(let n = 0; n < ids.length; n++){
+    try {
+      const salvo = await darBaixaItem(ids[n], motivo, obs);
+      if(salvo){ ok++; state.atrasadosSel.delete(ids[n]); await verificarConclusaoImportacoes(Object.assign({ id: ids[n] }, salvo)).catch(()=>{}); }
+      else ignorados++;
+    } catch(e){ erros++; console.error(e); }
+    setBotaoCarregando(btn, true, `Salvando ${n + 1}/${ids.length}...`);
+  }
+  setBotaoCarregando(btn, false);
+  $('modal-baixa').classList.add('hidden');
+  toast(`🧹 Baixa em ${ok} item(ns)${ignorados ? ` · ${ignorados} já resolvido(s) por outra pessoa` : ''}${erros ? ` · ${erros} com erro — tente de novo` : ''}`, erros ? 'error' : 'ok');
+  renderAll();
+});
 
 function passaGalpao(item){
   return state.galpaoFiltro === 'todos' || item.galpao === state.galpaoFiltro;
@@ -1586,7 +1845,21 @@ function passaEquipe(obj){
   const eq = equipeDe(obj);
   return !eq || eq === state.equipeFiltro;
 }
-function passaFiltros(item){ return passaGalpao(item) && passaEquipe(item); }
+// Filtro de canal (só MKT): item passa se QUALQUER pedido dele é do canal
+// escolhido (um item unificado pode juntar Flex + SPX, por exemplo).
+function passaCanal(obj){
+  if(state.modulo !== 'mkt' || state.canalFiltro === 'todos') return true;
+  return canaisDe(obj).has(state.canalFiltro);
+}
+function passaFiltros(item){ return passaGalpao(item) && passaEquipe(item) && passaCanal(item); }
+// Equipe + canal (sem galpão) — pra totais, produtividade e listas de importação.
+function passaVisao(obj){ return passaEquipe(obj) && passaCanal(obj); }
+
+// Quantidade que o canal filtrado tem dentro de um item unificado (0 se não há filtro).
+function pedidosDoCanal(item){
+  if(state.modulo !== 'mkt' || state.canalFiltro === 'todos') return [];
+  return (Array.isArray(item.pedidosAgrupados) ? item.pedidosAgrupados : []).filter(p => canalDeTexto(p.identificacao) === state.canalFiltro);
+}
 
 // Etiqueta da equipe no card — só quando está vendo todas (com uma equipe
 // escolhida seria repetição) e só no MKT.
@@ -1608,7 +1881,11 @@ function pedidosBreakdownHtml(item){
     <div class="bg-sky-500/10 border border-sky-500/30 rounded-lg p-2">
       <div class="text-[9px] text-sky-300 font-black uppercase mb-1">🔗 Quantidade por pedido/local</div>
       <div class="text-[11px] text-sky-100 space-y-0.5">
-        ${pedidos.map(p => `<div class="flex items-center justify-between gap-2"><span class="truncate">${esc(p.identificacao || 'Sem identificação')}</span><span class="font-black shrink-0">${fmtQty(p.quantidade)} un.</span></div>`).join('')}
+        ${pedidos.map(p => {
+          const filtrando = state.modulo === 'mkt' && state.canalFiltro !== 'todos';
+          const doCanal = filtrando && canalDeTexto(p.identificacao) === state.canalFiltro;
+          return `<div class="flex items-center justify-between gap-2 ${filtrando ? (doCanal ? 'text-white' : 'opacity-40') : ''}"><span class="truncate">${doCanal ? '🏷 ' : ''}${esc(p.identificacao || 'Sem identificação')}</span><span class="font-black shrink-0">${fmtQty(p.quantidade)} un.</span></div>`;
+        }).join('')}
       </div>
     </div>`;
 }
@@ -1694,6 +1971,7 @@ function itemCardHtml(item){
         <div class="font-black text-sm break-all leading-tight">${esc(item.sku)}</div>
         <div class="flex items-center gap-1.5 flex-wrap mt-1">
           ${statusTag}
+          ${ehAtrasado(item) ? `<span class="tag-pill bg-red-500/20 text-red-300 border border-red-500/50">⏰ de ${diaMes(entradaDoItem(item))}</span>` : ''}
           ${tagEquipe(item)}
           ${tagPassouRevisao(item)}
           ${ondeEsta}
@@ -1706,6 +1984,8 @@ function itemCardHtml(item){
         </div>
         <div class="text-[11px] text-slate-300 mt-1 leading-snug break-words">${esc(item.descricao||'')}</div>
         <div class="text-[10px] text-slate-500 mt-0.5 leading-snug break-words">${origem}${esc(item.identificacao||'Sem identificação')} · Qtd ${fmtQty(item.qtdPedida)}</div>
+        ${(() => { const dc = pedidosDoCanal(item); const tot = Array.isArray(item.pedidosAgrupados) ? item.pedidosAgrupados.length : 0;
+          return (dc.length && dc.length < tot) ? `<div class="text-[10px] text-sky-300 font-bold mt-0.5">🏷 ${esc(canalNome(state.canalFiltro))}: ${fmtQty(dc.reduce((s, p) => s + (Number(p.quantidade) || 0), 0))} un. (de ${fmtQty(item.qtdPedida)} no total)</div>` : ''; })()}
         ${Number(item.qtdSeparada) > 0 ? `<div class="text-[10px] text-emerald-300 font-bold mt-0.5">✔ já separou ${fmtQty(item.qtdSeparada)} un. — faltam ${fmtQty(item.qtdPedida)}</div>` : ''}
         ${item.localInformadoObs ? `<div class="text-[10px] text-emerald-300 mt-0.5">💬 ${esc(item.localInformadoObs)}</div>` : ''}
         ${item.status === 'revisao' && item.revisaoMotivo ? `<div class="text-[10px] text-red-300 font-bold mt-0.5">⚠ ${esc(item.revisaoMotivo)} (${esc(item.revisaoOperador1||'--')})</div>` : ''}
@@ -1742,7 +2022,7 @@ function melhorPedidoDoItem(item){
 function renderFila(){
   // Item em revisão também aparece na Fila (em vermelho) — além da aba
   // Revisão — pra ninguém esquecer dele; ainda precisa ser achado.
-  const arr = itemsArray().filter(i => (i.status === 'pendente' || i.status === 'revisao') && passaFiltros(i));
+  const arr = itemsArray().filter(i => (i.status === 'pendente' || i.status === 'revisao') && passaFiltros(i) && !ehAtrasado(i));
   // No ERP, respeita a ordem de separação (emergencial > retirada > entrega,
   // depois quem entrega mais cedo). No MKT continua só por ordem de chegada.
   arr.sort((a,b) => {
@@ -1759,10 +2039,12 @@ function renderFila(){
           <div class="text-2xl">✅</div>
           <div class="font-black text-sm text-emerald-300">Fila zerada!</div>
           <div class="text-[11px] text-slate-400">Antes de encerrar, faça o checkout: confira se não ficou nenhum item pra trás.</div>
+          ${(() => { const n = itemsArray().filter(i => ehAtrasado(i) && passaFiltros(i)).length; return n ? `<button id="btn-ir-atrasados" class="w-full min-h-[42px] rounded-xl bg-brand-red/15 border border-brand-red/50 text-red-200 font-black text-xs">⏰ ${n} item(ns) atrasado(s) de outros dias</button>` : ''; })()}
           <button id="btn-ir-checkout" class="w-full min-h-[46px] rounded-xl bg-brand-green text-black font-black text-sm">🧾 Fazer o checkout</button>
         </div>`
       : `<div class="text-center text-slate-500 text-xs border border-dashed border-brand-border rounded-xl p-6">Nenhum item pendente. Importe um PDF de separação.</div>`;
     const bIr = $('btn-ir-checkout'); if(bIr) bIr.addEventListener('click', () => switchTab('checkout'));
+    const bAt = $('btn-ir-atrasados'); if(bAt) bAt.addEventListener('click', () => switchTab('atrasados'));
   } else {
     box.innerHTML = arr.map(i => itemCardHtml(i)).join('');
   }
@@ -1770,7 +2052,7 @@ function renderFila(){
 }
 
 function renderRevisao(){
-  const arr = itemsArray().filter(i => i.status === 'revisao' && passaFiltros(i));
+  const arr = itemsArray().filter(i => i.status === 'revisao' && passaFiltros(i) && !ehAtrasado(i));
   const box = $('lista-revisao');
   if(!arr.length){
     box.innerHTML = `<div class="text-center text-slate-500 text-xs border border-dashed border-brand-border rounded-xl p-6">Nenhum item em revisão no momento.</div>`;
@@ -2008,8 +2290,15 @@ function handleScannedCode(raw){
         const eqs = [...new Set(deOutraEquipe.map(i => EQUIPES[equipeDe(i)] ? EQUIPES[equipeDe(i)].nome : '--'))].join(', ');
         toast(`Esse produto é da equipe ${eqs} (${deOutraEquipe[0].identificacao || '--'}) — não é do seu time.`, 'warn');
       } else {
-        const onde = [...new Set(noutroLugar.filter(passaEquipe).map(i => i.galpao || '--'))].join(', ');
-        toast(`Esse produto está em ${onde} — não é do seu ponto (${state.galpaoFiltro}).`, 'warn');
+        const daEquipe = noutroLugar.filter(passaEquipe);
+        const foraCanal = daEquipe.filter(i => !passaCanal(i));
+        if(foraCanal.length === daEquipe.length){
+          const nomes = [...new Set(foraCanal.flatMap(i => [...canaisDe(i)]).map(canalNome))].join(', ');
+          toast(`Esse produto é de outro canal (${nomes}) — o filtro está em ${canalNome(state.canalFiltro)}. Troque o canal no topo pra separar.`, 'warn');
+        } else {
+          const onde = [...new Set(daEquipe.filter(passaCanal).map(i => i.galpao || '--'))].join(', ');
+          toast(`Esse produto está em ${onde} — não é do seu ponto (${state.galpaoFiltro}).`, 'warn');
+        }
       }
       vibrate([40,60,40]);
       return;
@@ -2033,7 +2322,7 @@ function openEscolherModal(matches){
     <button class="btn-escolher w-full text-left bg-brand-card2 border border-brand-border rounded-xl p-3 mb-2 flex items-center gap-2" data-item-id="${m.id}">
       ${m.foto ? `<img src="${esc(m.foto)}" class="w-10 h-10 rounded-lg object-cover bg-black/30 border border-brand-border shrink-0" alt="">` : ''}
       <div class="min-w-0">
-        <div class="font-black text-sm">${esc(m.sku)} — ${esc(m.identificacao||'Sem identificação')}</div>
+        <div class="font-black text-sm">${ehAtrasado(m) ? '⏰ ' + diaMes(entradaDoItem(m)) + ' · ' : ''}${esc(m.sku)} — ${esc(m.identificacao||'Sem identificação')}</div>
         <div class="text-[11px] text-slate-400">${esc(m.descricao||'')}</div>
         <div class="text-[10px] text-slate-500">${esc(m.galpao||'--')} · Qtd ${fmtQty(m.qtdPedida)}</div>
       </div>
@@ -2089,6 +2378,19 @@ function openConfirmModal(item){
     $('conf-pedido-alvo').innerHTML = `<option value="__todos__">🔄 Todos os pedidos restantes (finaliza o item)</option>` +
       pedidos.map((p, i) => `<option value="${i}">${esc(p.identificacao || 'Sem identificação')} — ${fmtQty(p.quantidade)} un.</option>`).join('');
     $('conf-pedido-alvo').value = '__todos__';
+    // Filtrando por canal e o item mistura canais (ex: Flex + SPX): oferece
+    // "só o que é Flex" e já deixa marcado — separar enquanto filtra por um
+    // canal não pode levar junto a quantidade dos outros.
+    const doCanal = pedidosDoCanal(item);
+    if(doCanal.length && doCanal.length < pedidos.length){
+      const soma = doCanal.reduce((s, p) => s + (Number(p.quantidade) || 0), 0);
+      $('conf-pedido-alvo').insertAdjacentHTML('beforeend', `<option value="__canal__">🏷 Só ${esc(canalNome(state.canalFiltro))} (${fmtQty(soma)} un.)</option>`);
+      $('conf-pedido-alvo').value = '__canal__';
+      qtdInput.value = fmtQty(soma);
+      qtdInput.readOnly = true;
+      qtdInput.classList.add('opacity-60');
+      state.confQtdCanalFixa = true;
+    }
     grupoEl.classList.remove('hidden');
   } else {
     grupoEl.classList.add('hidden');
@@ -2097,7 +2399,8 @@ function openConfirmModal(item){
   $('conf-qtd-pedida').textContent = fmtQty(item.qtdPedida);
   // qtdPedida é o que AINDA falta; se já separou parte, deixa claro.
   $('conf-qtd-pedida-label').textContent = Number(item.qtdSeparada) > 0 ? ('Falta (já separou ' + fmtQty(item.qtdSeparada) + ')') : 'Pedida';
-  qtdInput.value = fmtQty(Math.max(0, Number(item.qtdPedida||0)));
+  if(!state.confQtdCanalFixa) qtdInput.value = fmtQty(Math.max(0, Number(item.qtdPedida||0)));
+  state.confQtdCanalFixa = false;
 
   // Memória de localização: se esse SKU já foi separado antes, usa o último
   // galpão/local conhecido como ponto de partida (o operador pode corrigir).
@@ -2126,7 +2429,12 @@ $('conf-pedido-alvo').addEventListener('change', () => {
   if(!item) return;
   const qtdInput = $('conf-qtd');
   const val = $('conf-pedido-alvo').value;
-  if(val === '__todos__'){
+  if(val === '__canal__'){
+    const soma = pedidosDoCanal(item).reduce((s, p) => s + (Number(p.quantidade) || 0), 0);
+    qtdInput.value = fmtQty(soma);
+    qtdInput.readOnly = true;
+    qtdInput.classList.add('opacity-60');
+  } else if(val === '__todos__'){
     qtdInput.value = fmtQty(Math.max(0, Number(item.qtdPedida||0)));
     qtdInput.readOnly = false;
     qtdInput.classList.remove('opacity-60');
@@ -2155,6 +2463,12 @@ $('btn-confirmar-separacao').addEventListener('click', async () => {
   const pedidosGrupo = Array.isArray(item.pedidosAgrupados) ? item.pedidosAgrupados : [];
   const grupoVisivel = !$('conf-pedidos-agrupados').classList.contains('hidden');
   const alvoValor = grupoVisivel ? $('conf-pedido-alvo').value : '__todos__';
+  if(pedidosGrupo.length > 1 && alvoValor === '__canal__'){
+    const ids = pedidosDoCanal(item).map(p => p.importId).filter(Boolean);
+    if(!ids.length){ toast('Nenhum pedido desse canal nesse item', 'warn'); return; }
+    await confirmarSeparacaoQuantidade(item, null, ids, local, galpaoEscolhido);
+    return;
+  }
   if(pedidosGrupo.length > 1 && alvoValor !== '__todos__'){
     const alvo = pedidosGrupo[Number(alvoValor)];
     if(!alvo){ toast('Pedido inválido', 'error'); return; }
@@ -2247,6 +2561,8 @@ $('btn-confirmar-separacao').addEventListener('click', async () => {
 // um pedido só some da lista quando é atendido por completo; o último que
 // ficar pela metade só tem a quantidade reduzida.
 async function confirmarSeparacaoQuantidade(item, qtdDigitada, alvoImportId, local, galpaoEscolhido){
+  const alvos = alvoImportId ? [].concat(alvoImportId) : null; // um pedido ou vários (todos de um canal)
+  const canalPref = (state.modulo === 'mkt' && state.canalFiltro !== 'todos') ? state.canalFiltro : null;
   const ref = db.ref(`${pathFila()}/${item.id}`);
   let completosOuter = [], somaOuter = 0;
   try {
@@ -2259,10 +2575,10 @@ async function confirmarSeparacaoQuantidade(item, qtdDigitada, alvoImportId, loc
         : [{ importId: cur.importId || '', identificacao: cur.identificacao || '', quantidade: Number(cur.qtdPedida) || 0 }];
 
       let restante;
-      if(alvoImportId){
-        const alvo = lista.find(p => p.importId === alvoImportId);
-        if(!alvo) return; // esse pedido já foi separado por outro operador
-        restante = Number(alvo.quantidade) || 0;
+      if(alvos){
+        const alvoLista = lista.filter(p => alvos.includes(p.importId));
+        if(!alvoLista.length) return; // esse(s) pedido(s) já foi/foram separado(s) por outro operador
+        restante = alvoLista.reduce((s, p) => s + (Number(p.quantidade) || 0), 0);
       } else {
         restante = Number(qtdDigitada) || 0;
       }
@@ -2270,8 +2586,12 @@ async function confirmarSeparacaoQuantidade(item, qtdDigitada, alvoImportId, loc
 
       // Ordem em que os pedidos "consomem" a quantidade separada.
       const ordem = lista.map((_, i) => i).sort((a, b) => {
-        if(alvoImportId){
-          const aa = lista[a].importId === alvoImportId, bb = lista[b].importId === alvoImportId;
+        if(alvos){
+          const aa = alvos.includes(lista[a].importId), bb = alvos.includes(lista[b].importId);
+          if(aa !== bb) return aa ? -1 : 1;
+        } else if(canalPref){
+          // quantidade digitada à mão enquanto filtra por canal: consome primeiro os pedidos desse canal
+          const aa = canalDeTexto(lista[a].identificacao) === canalPref, bb = canalDeTexto(lista[b].identificacao) === canalPref;
           if(aa !== bb) return aa ? -1 : 1;
         }
         return compararPrioridadePedido(state.importacoes[lista[a].importId], state.importacoes[lista[b].importId]) || (a - b);
@@ -2501,7 +2821,7 @@ function identificacoesDoItemCliente(item){
 }
 
 function computeProdutividade(){
-  const arr = itemsArray().filter(passaEquipe); // com uma equipe escolhida, só os números dela
+  const arr = itemsArray().filter(passaVisao); // com equipe/canal escolhidos, só os números deles
   const porOperador = {};
   const get = nome => (porOperador[nome] = porOperador[nome] || { nome, pacotes: 0, penalidades: 0, pedidos: new Set() });
 
@@ -2544,7 +2864,7 @@ function computeResumoGeral(){
   const hoje = ts => new Date(ts).toDateString() === hojeStr;
 
   let itensHoje = 0, itensMes = 0;
-  itemsArray().filter(passaEquipe).forEach(i => {
+  itemsArray().filter(passaVisao).forEach(i => {
     // Mesmo critério do computeProdutividade: item com separação parcial
     // conta cada pedaço (já cobre o pedaço final que fecha o item), não o
     // item inteiro de novo — senão contaria em dobro.
@@ -2563,7 +2883,7 @@ function computeResumoGeral(){
   });
 
   let pedidosHoje = 0, pedidosMes = 0;
-  Object.values(state.importacoes).filter(passaEquipe).forEach(imp => {
+  Object.values(state.importacoes).filter(passaVisao).forEach(imp => {
     if(!imp.concluidaEm) return;
     if(hoje(imp.concluidaEm)) pedidosHoje++;
     if(mesmoMes(imp.concluidaEm)) pedidosMes++;
@@ -3429,7 +3749,7 @@ $('btn-confirmar-sobra').addEventListener('click', async () => {
 });
 
 function renderSobras(){
-  const arr = itemsArray().filter(i => i.sobra && passaEquipe(i)).sort((a,b) => (b.sobraTs||0) - (a.sobraTs||0));
+  const arr = itemsArray().filter(i => i.sobra && passaVisao(i)).sort((a,b) => (b.sobraTs||0) - (a.sobraTs||0));
   const box = $('lista-sobras');
   if(!arr.length){
     const rotulo = state.modulo === 'erp' ? 'pendência registrada' : 'sobra registrada';
@@ -4535,7 +4855,7 @@ $('btn-confirmar-import').addEventListener('click', async () => {
       if(normalizeCode(cand.sku) === skuNorm){ existenteId = id; break; }
     }
     if(!existenteId){
-      const achado = itemsArray().find(i => i.status === 'pendente' && (i.galpao || GALPOES[0]) === galpao && equipeDe(i) === equipe && normalizeCode(i.sku) === skuNorm);
+      const achado = itemsArray().find(i => i.status === 'pendente' && !ehAtrasado(i) && (i.galpao || GALPOES[0]) === galpao && equipeDe(i) === equipe && normalizeCode(i.sku) === skuNorm);
       if(achado) existenteId = achado.id;
     }
 
@@ -4646,7 +4966,7 @@ async function verificarConclusaoImportacoes(itemAtualizado, extraImportIds){
     // acabou de ser concluído já foi removido do pedidosAgrupados de todos
     // os itens que o atendiam, então "nenhum item relacionado" = nada mais
     // pendente pra ele.
-    const todosFinalizados = relacionados.every(i => i.status === 'separado' || i.status === 'falta_definitiva');
+    const todosFinalizados = relacionados.every(i => i.status === 'separado' || i.status === 'falta_definitiva' || i.status === 'baixado');
     if(!todosFinalizados) continue;
 
     const agora = nowTs();
@@ -4698,7 +5018,7 @@ function formatarRelogio(ms){
 }
 
 function renderImportacoes(){
-  let arr = Object.entries(state.importacoes).map(([id,v]) => ({id, ...v})).filter(i => i.status !== 'removido' && passaEquipe(i));
+  let arr = Object.entries(state.importacoes).map(([id,v]) => ({id, ...v})).filter(i => i.status !== 'removido' && passaVisao(i));
   // No MKT todo mundo empata (não tem tipoPedido/dataPrevista), então cai
   // no desempate por mais recente — igual ao comportamento de sempre. No
   // ERP, emergencial > retirada > entrega, e dentro do mesmo tipo quem
@@ -5127,7 +5447,10 @@ function boot(){
   // Trava por inatividade expira sozinha depois de LOCK_TIMEOUT_MS; sem isso o
   // badge "🔒 Fulano" só some quando algo novo mudar no Firebase. Reavaliar a
   // cada 20s garante que ele suma na hora certa mesmo sem novos eventos.
+  let diaNaTela = hojeISO();
   setInterval(() => {
+    if(hojeISO() !== diaNaTela){ diaNaTela = hojeISO(); renderAll(); return; }
+    if(!$('view-atrasados').classList.contains('hidden')) renderAtrasados();
     if(!$('view-fila').classList.contains('hidden')) renderFila();
     if(!$('view-revisao').classList.contains('hidden')) renderRevisao();
   }, 20000);
